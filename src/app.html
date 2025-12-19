@@ -15,20 +15,24 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
-            padding: 20px;
+            padding: 0;
+            margin: 0;
         }
 
         .container {
-            max-width: 1400px;
-            margin: 0 auto;
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            margin: 0;
+            padding: 0;
         }
 
         .header {
             background: white;
-            border-radius: 12px;
-            padding: 24px;
-            margin-bottom: 20px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            padding: 20px 24px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            flex-shrink: 0;
         }
 
         .header h1 {
@@ -93,17 +97,58 @@
         }
 
         .dashboard {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
             background: white;
-            border-radius: 12px;
-            padding: 24px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin: 0;
+        }
+
+        .left-pane {
+            width: 40%;
+            min-width: 400px;
+            border-right: 1px solid #e5e7eb;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: #f9fafb;
+        }
+
+        .right-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: white;
+        }
+
+        .pane-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #e5e7eb;
+            background: white;
+            flex-shrink: 0;
+        }
+
+        .pane-header h2 {
+            font-size: 18px;
+            color: #1f2937;
+            margin: 0;
+        }
+
+        .pane-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0;
         }
 
         .controls {
             display: flex;
             gap: 12px;
-            margin-bottom: 20px;
+            padding: 16px 20px;
             flex-wrap: wrap;
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            flex-shrink: 0;
         }
 
         .btn {
@@ -148,6 +193,65 @@
             border-color: #667eea;
         }
 
+        .calls-list {
+            padding: 0;
+            margin: 0;
+            list-style: none;
+        }
+
+        .calls-list-item {
+            padding: 12px 20px;
+            border-bottom: 1px solid #e5e7eb;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            background: white;
+        }
+
+        .calls-list-item:hover {
+            background: #f3f4f6;
+        }
+
+        .calls-list-item.selected {
+            background: #eff6ff;
+            border-left: 3px solid #667eea;
+        }
+
+        .calls-list-item-content {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .calls-list-item-main {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .calls-list-item-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+
+        .calls-list-item-path {
+            font-family: 'Monaco', 'Menlo', monospace;
+            color: #1f2937;
+            font-size: 13px;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .calls-list-item-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 12px;
+            color: #6b7280;
+        }
+
         .calls-table {
             width: 100%;
             border-collapse: collapse;
@@ -186,6 +290,21 @@
             background: #f9fafb;
         }
 
+        .detail-view {
+            padding: 24px;
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .detail-view-empty {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #9ca3af;
+            font-size: 16px;
+        }
+
         .method-badge {
             display: inline-block;
             padding: 4px 8px;
@@ -215,6 +334,12 @@
         .empty-state {
             text-align: center;
             padding: 60px 20px;
+            color: #9ca3af;
+        }
+
+        .empty-state-list {
+            padding: 40px 20px;
+            text-align: center;
             color: #9ca3af;
         }
 
@@ -339,6 +464,48 @@
             border-bottom: 2px solid #e5e7eb;
         }
 
+        .collapsible-section-title {
+            font-size: 14px;
+            font-weight: 600;
+            color: #374151;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 12px;
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            transition: background-color 0.2s;
+        }
+
+        .collapsible-section-title:hover {
+            background: #f3f4f6;
+        }
+
+        .collapsible-section-title::before {
+            content: '▼';
+            font-size: 10px;
+            transition: transform 0.2s;
+            color: #6b7280;
+            margin-right: 8px;
+        }
+
+        .collapsible-section-title.collapsed::before {
+            transform: rotate(-90deg);
+        }
+
+        .collapsible-section-content {
+            padding: 16px 0;
+            display: block;
+        }
+
+        .collapsible-section-content.collapsed {
+            display: none;
+        }
+
         .detail-item {
             margin-bottom: 12px;
         }
@@ -441,60 +608,50 @@
         </div>
 
         <div class="dashboard">
-            <div class="controls">
-                <input 
-                    type="text" 
-                    class="filter-input" 
-                    id="filterInput" 
-                    placeholder="Filter by method, path, or IP..."
-                />
-                <button class="btn btn-secondary" onclick="clearCalls()">Clear All</button>
-                <button class="btn btn-primary" onclick="exportData()">Export JSON</button>
+            <div class="left-pane">
+                <div class="pane-header">
+                    <h2>Network Requests</h2>
+                </div>
+                <div class="controls">
+                    <input 
+                        type="text" 
+                        class="filter-input" 
+                        id="filterInput" 
+                        placeholder="Filter by method, path, or IP..."
+                    />
+                    <button class="btn btn-secondary" onclick="clearCalls()">Clear All</button>
+                    <button class="btn btn-primary" onclick="exportData()">Export JSON</button>
+                </div>
+                <div class="pane-content">
+                    <ul class="calls-list" id="callsList">
+                        <li class="empty-state-list">
+                            <div class="empty-state-icon">📡</div>
+                            <div>Waiting for network requests...</div>
+                        </li>
+                    </ul>
+                </div>
             </div>
-
-            <table class="calls-table">
-                <thead>
-                    <tr>
-                        <th>Method</th>
-                        <th>Path</th>
-                        <th>IP Address</th>
-                        <th>Timestamp</th>
-                    </tr>
-                </thead>
-                <tbody id="callsTableBody">
-                    <tr>
-                        <td colspan="4">
-                            <div class="empty-state">
-                                <div class="empty-state-icon">📡</div>
-                                <div>Waiting for network requests...</div>
-                            </div>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- Detail Modal -->
-    <div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
-        <div class="modal" onclick="event.stopPropagation()">
-            <div class="modal-header">
-                <h2>
-                    <span class="method-badge" id="modalMethod">GET</span>
-                    <span id="modalPath">/path</span>
-                </h2>
-                <button class="modal-close" onclick="closeModal()">&times;</button>
-            </div>
-            <div class="modal-content" id="modalContent">
-                <!-- Content will be populated by JavaScript -->
+            <div class="right-pane">
+                <div class="pane-header">
+                    <h2 id="detailHeader">Request Details</h2>
+                </div>
+                <div class="pane-content">
+                    <div class="detail-view" id="detailView">
+                        <div class="detail-view-empty">
+                            Select a request from the list to view details
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
+
 
     <script>
         let calls = [];
         let ws = null;
         let filterValue = '';
+        let selectedCallId = null;
 
         function connectWebSocket() {
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -515,17 +672,39 @@
                         calls = data.calls || [];
                         updateTotalRequests(data.total || 0);
                         renderCalls();
+                        // Auto-select last item (newest) if available
+                        if (calls.length > 0 && !selectedCallId) {
+                            showCallDetailsById(calls[calls.length - 1].id);
+                        }
+                        // Scroll to bottom to show newest calls
+                        const list = document.getElementById('callsList');
+                        if (list) {
+                            list.scrollTop = list.scrollHeight;
+                        }
                     } else if (data.type === 'new_call') {
-                        calls.unshift(data.call);
+                        calls.push(data.call);
                         updateTotalRequests(data.total || calls.length);
                         renderCalls();
                         highlightNewCall(data.call.id);
+                        // Auto-select last item (newest) if nothing is selected
+                        if (!selectedCallId && calls.length > 0) {
+                            showCallDetailsById(calls[calls.length - 1].id);
+                        }
+                        // Scroll to bottom to show newest call
+                        const list = document.getElementById('callsList');
+                        if (list) {
+                            list.scrollTop = list.scrollHeight;
+                        }
                     } else if (data.type === 'call_updated') {
                         // Update existing call with body data
                         const index = calls.findIndex(c => c.id === data.call.id);
                         if (index !== -1) {
                             calls[index] = data.call;
                             renderCalls();
+                            // If this is the selected call, update the detail view
+                            if (selectedCallId === data.call.id) {
+                                showCallDetails(data.call);
+                            }
                         }
                     }
                 } catch (e) {
@@ -591,45 +770,60 @@
         }
 
         function renderCalls() {
-            const tbody = document.getElementById('callsTableBody');
+            const list = document.getElementById('callsList');
             const filtered = filterCalls();
 
             if (filtered.length === 0) {
-                tbody.innerHTML = `
-                    <tr>
-                        <td colspan="4">
-                            <div class="empty-state">
-                                <div class="empty-state-icon">🔍</div>
-                                <div>No requests match your filter</div>
-                            </div>
-                        </td>
-                    </tr>
+                list.innerHTML = `
+                    <li class="empty-state-list">
+                        <div class="empty-state-icon">🔍</div>
+                        <div>No requests match your filter</div>
+                    </li>
                 `;
                 return;
             }
 
-            tbody.innerHTML = filtered.map(call => `
-                <tr data-call-id="${call.id}" onclick="showCallDetailsById('${call.id}')">
-                    <td>
-                        <span class="method-badge ${getMethodClass(call.method)}">
-                            ${call.method}
-                        </span>
-                    </td>
-                    <td>
-                        <span class="path">${escapeHtml(call.pathname)}</span>
-                    </td>
-                    <td>${escapeHtml(call.ip)}</td>
-                    <td class="timestamp">${formatTimestamp(call.timestamp)}</td>
-                </tr>
-            `).join('');
+            list.innerHTML = filtered.map(call => {
+                const isSelected = selectedCallId === call.id;
+                return `
+                    <li class="calls-list-item ${isSelected ? 'selected' : ''}" 
+                        data-call-id="${call.id}" 
+                        onclick="showCallDetailsById('${call.id}')">
+                        <div class="calls-list-item-content">
+                            <span class="method-badge ${getMethodClass(call.method)}">
+                                ${call.method}
+                            </span>
+                            <div class="calls-list-item-main">
+                                <div class="calls-list-item-header">
+                                    <span class="calls-list-item-path">${escapeHtml(call.pathname)}</span>
+                                </div>
+                                <div class="calls-list-item-meta">
+                                    <span>${escapeHtml(call.ip)}</span>
+                                    <span class="timestamp">${formatTimestamp(call.timestamp)}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                `;
+            }).join('');
+
+            // If selected call is still visible, maintain selection
+            if (selectedCallId && filtered.find(c => c.id === selectedCallId)) {
+                // Selection is already handled in the template
+            } else if (selectedCallId && filtered.length > 0) {
+                // Selected call is filtered out, select last item (newest)
+                showCallDetailsById(filtered[filtered.length - 1].id);
+            }
         }
 
         function highlightNewCall(callId) {
-            const row = document.querySelector(`tr[data-call-id="${callId}"]`);
-            if (row) {
-                row.style.backgroundColor = '#dcfce7';
+            const item = document.querySelector(`li[data-call-id="${callId}"]`);
+            if (item) {
+                item.style.backgroundColor = '#dcfce7';
                 setTimeout(() => {
-                    row.style.backgroundColor = '';
+                    if (!item.classList.contains('selected')) {
+                        item.style.backgroundColor = '';
+                    }
                 }, 2000);
             }
         }
@@ -643,8 +837,15 @@
         function clearCalls() {
             if (confirm('Are you sure you want to clear all tracked calls?')) {
                 calls = [];
+                selectedCallId = null;
                 updateTotalRequests(0);
                 renderCalls();
+                document.getElementById('detailView').innerHTML = `
+                    <div class="detail-view-empty">
+                        Select a request from the list to view details
+                    </div>
+                `;
+                document.getElementById('detailHeader').textContent = 'Request Details';
             }
         }
 
@@ -665,19 +866,20 @@
                 console.error('Call not found:', callId);
                 return;
             }
+            selectedCallId = call.id;
             showCallDetails(call);
+            renderCalls(); // Re-render to update selection highlight
         }
 
         function showCallDetails(call) {
-            const modal = document.getElementById('modalOverlay');
-            const modalMethod = document.getElementById('modalMethod');
-            const modalPath = document.getElementById('modalPath');
-            const modalContent = document.getElementById('modalContent');
+            const detailHeader = document.getElementById('detailHeader');
+            const detailView = document.getElementById('detailView');
 
             // Update header
-            modalMethod.textContent = call.method;
-            modalMethod.className = `method-badge ${getMethodClass(call.method)}`;
-            modalPath.textContent = call.pathname;
+            detailHeader.innerHTML = `
+                <span class="method-badge ${getMethodClass(call.method)}">${call.method}</span>
+                <span style="margin-left: 12px;">${escapeHtml(call.pathname)}</span>
+            `;
 
             // Build content
             let content = '';
@@ -691,44 +893,35 @@
                         <div class="detail-value">${escapeHtml(call.url)}</div>
                     </div>
                     <div class="detail-item">
-                        <div class="detail-label">Method</div>
-                        <div class="detail-value">${escapeHtml(call.method)}</div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">Path</div>
-                        <div class="detail-value">${escapeHtml(call.pathname)}</div>
-                    </div>
-                    <div class="detail-item">
-                        <div class="detail-label">IP Address</div>
-                        <div class="detail-value">${escapeHtml(call.ip)}</div>
-                    </div>
-                    <div class="detail-item">
                         <div class="detail-label">Timestamp</div>
                         <div class="detail-value">${formatTimestamp(call.timestamp)}</div>
                     </div>
                 </div>
             `;
 
-            // Headers
+            // Headers (collapsible)
+            const headersId = `headers-${call.id}`;
             content += `
                 <div class="detail-section">
-                    <div class="detail-section-title">Headers</div>
-                    <table class="headers-table">
-                        <thead>
-                            <tr>
-                                <th>Header Name</th>
-                                <th>Value</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            ${Object.entries(call.headers || {}).map(([key, value]) => `
+                    <div class="collapsible-section-title collapsed" onclick="toggleCollapsible('${headersId}')">Headers</div>
+                    <div class="collapsible-section-content collapsed" id="${headersId}">
+                        <table class="headers-table">
+                            <thead>
                                 <tr>
-                                    <td>${escapeHtml(key)}</td>
-                                    <td>${escapeHtml(String(value))}</td>
+                                    <th>Header Name</th>
+                                    <th>Value</th>
                                 </tr>
-                            `).join('')}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                ${Object.entries(call.headers || {}).map(([key, value]) => `
+                                    <tr>
+                                        <td>${escapeHtml(key)}</td>
+                                        <td>${escapeHtml(String(value))}</td>
+                                    </tr>
+                                `).join('')}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             `;
 
@@ -746,8 +939,7 @@
                 </div>
             `;
 
-            modalContent.innerHTML = content;
-            modal.classList.add('active');
+            detailView.innerHTML = content;
         }
 
         function formatBody(body) {
@@ -762,20 +954,15 @@
             return String(body);
         }
 
-        function closeModal(event) {
-            // Only close if clicking overlay, not modal content
-            if (event && event.target.id !== 'modalOverlay') {
-                return;
+        function toggleCollapsible(id) {
+            const content = document.getElementById(id);
+            const title = content.previousElementSibling;
+            if (content && title) {
+                content.classList.toggle('collapsed');
+                title.classList.toggle('collapsed');
             }
-            document.getElementById('modalOverlay').classList.remove('active');
         }
 
-        // Close modal on Escape key
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeModal();
-            }
-        });
 
         // Filter input handler
         document.getElementById('filterInput').addEventListener('input', (e) => {
