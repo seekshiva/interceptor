@@ -2,6 +2,9 @@ import { serve } from "bun";
 import { readFileSync } from "fs";
 import { join } from "path";
 
+// Configuration
+const PROXY_DOMAIN = process.env.PROXY_DOMAIN || "https://grid.ai.juspay.net";
+
 // Store for tracking network calls
 const networkCalls = [];
 const wsClients = new Set();
@@ -145,19 +148,17 @@ const server = serve({
       }
     }
 
-    // Track all other requests (ignore /app requests)
+    // Track and proxy all other requests (ignore /app requests)
     // Only track if pathname doesn't start with /app
+    let requestBodyBytes = null;
+    let call = null;
+    
     if (!url.pathname.startsWith("/app")) {
       // Clone request IMMEDIATELY for body reading (before response is returned)
       let bodyReq = null;
-      let bodyStream = null;
-      if (["POST", "PUT", "PATCH"].includes(req.method)) {
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method)) {
         try {
           bodyReq = req.clone();
-          // Also try to get the body stream directly
-          if (req.body) {
-            bodyStream = req.body;
-          }
           console.log("✅ Request cloned for body reading");
         } catch (e) {
           console.warn("⚠️ Failed to clone request:", e.message);
@@ -175,7 +176,7 @@ const server = serve({
         headersObj[key] = value;
       });
       
-      const call = {
+      call = {
         id: callId,
         method: req.method,
         url: req.url,
@@ -187,35 +188,24 @@ const server = serve({
         ip: req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown",
       };
 
-      // Read body BEFORE returning response (for POST/PUT/PATCH)
-      if (["POST", "PUT", "PATCH"].includes(req.method) && bodyReq) {
+      // Read body BEFORE returning response (for POST/PUT/PATCH/DELETE)
+      if (["POST", "PUT", "PATCH", "DELETE"].includes(req.method) && bodyReq) {
         const contentType = req.headers.get("content-type") || "";
         const contentLength = req.headers.get("content-length");
         console.log(`📏 Content-Length header: ${contentLength || "not set"}`);
         console.log("🔍 Reading body BEFORE response...");
         
         try {
-          // Read body immediately from cloned request
-          let bodyText = "";
+          // Read body as ArrayBuffer first (preserves binary data)
+          const buffer = await bodyReq.arrayBuffer();
+          requestBodyBytes = buffer;
           
-          try {
-            bodyText = await bodyReq.text();
-            console.log(`📄 Body read successfully: ${bodyText.length} bytes`);
-          } catch (textError) {
-            console.warn("⚠️ text() failed, trying arrayBuffer():", textError.message);
-            try {
-              const buffer = await bodyReq.arrayBuffer();
-              if (buffer.byteLength > 0) {
-                bodyText = new TextDecoder().decode(buffer);
-                console.log(`📄 arrayBuffer() succeeded: ${bodyText.length} bytes`);
-              }
-            } catch (bufferError) {
-              console.error("❌ arrayBuffer() also failed:", bufferError.message);
-            }
-          }
-          
-          if (bodyText && bodyText.length > 0) {
+          if (buffer.byteLength > 0) {
+            // Decode for tracking purposes
+            const decoder = new TextDecoder();
+            const bodyText = decoder.decode(buffer);
             call.bodyText = bodyText;
+            
             if (contentType.includes("application/json")) {
               try {
                 call.body = JSON.parse(bodyText);
@@ -253,16 +243,128 @@ const server = serve({
       });
     }
 
-    // Default response for intercepted requests (all non-/app paths)
-    console.log(`✅ Returning plain text response for ${url.pathname}`);
-    const response = new Response("Request intercepted", {
-      status: 200,
-      headers: {
-        "Content-Type": "text/plain",
-        "Cache-Control": "no-cache",
-      },
-    });
-    return response;
+    // Proxy all other requests to the configured domain (skip /app and /ws)
+    if (url.pathname.startsWith("/app") || url.pathname === "/ws") {
+      // These are handled above, should not reach here
+      return new Response("Not found", { status: 404 });
+    }
+
+    try {
+      // Build proxy URL
+      const proxyUrl = `${PROXY_DOMAIN}${url.pathname}${url.search}`;
+      console.log(`🔄 Proxying ${req.method} ${url.pathname} to ${proxyUrl}`);
+
+      // Prepare headers for proxy request (remove host and connection headers)
+      const proxyHeaders = new Headers();
+      req.headers.forEach((value, key) => {
+        const lowerKey = key.toLowerCase();
+        // Skip headers that shouldn't be forwarded
+        if (!["host", "connection", "content-length"].includes(lowerKey)) {
+          proxyHeaders.set(key, value);
+        }
+      });
+
+      // Use the body bytes we already read for tracking
+      const body = requestBodyBytes;
+
+      // Make proxy request
+      const proxyRequest = new Request(proxyUrl, {
+        method: req.method,
+        headers: proxyHeaders,
+        body: body && body.byteLength > 0 ? body : null,
+      });
+
+      const proxyResponse = await fetch(proxyRequest);
+
+      // Check if response is SSE (text/event-stream)
+      const contentType = proxyResponse.headers.get("content-type") || "";
+      const isSSE = contentType.includes("text/event-stream");
+
+      // Track the response
+      if (call) {
+        call.responseStatus = proxyResponse.status;
+        call.responseHeaders = {};
+        proxyResponse.headers.forEach((value, key) => {
+          call.responseHeaders[key] = value;
+        });
+        // For SSE, we'll track it as streaming
+        if (isSSE) {
+          call.responseType = "sse";
+        }
+      }
+
+      // Handle SSE responses by streaming
+      if (isSSE) {
+        console.log(`📡 Streaming SSE response for ${url.pathname}`);
+        return new Response(proxyResponse.body, {
+          status: proxyResponse.status,
+          statusText: proxyResponse.statusText,
+          headers: proxyResponse.headers,
+        });
+      }
+
+      // For regular responses, read and forward
+      const responseBody = await proxyResponse.arrayBuffer();
+      console.log(`✅ Proxied response: ${proxyResponse.status} ${responseBody.byteLength} bytes`);
+
+      // Track response body for non-SSE responses (limit size to prevent memory issues)
+      if (call && responseBody.byteLength < 1024 * 1024) { // Only track if < 1MB
+        try {
+          const decoder = new TextDecoder();
+          const responseText = decoder.decode(responseBody);
+          call.responseBody = responseText;
+          if (contentType.includes("application/json")) {
+            try {
+              call.responseBodyParsed = JSON.parse(responseText);
+            } catch (e) {
+              // Not valid JSON, keep as text
+            }
+          }
+        } catch (e) {
+          console.warn("⚠️ Could not decode response body:", e.message);
+        }
+      }
+
+      // Broadcast updated call with response
+      if (call) {
+        broadcastUpdate({
+          type: "call_updated",
+          call: call,
+        });
+      }
+
+      return new Response(responseBody, {
+        status: proxyResponse.status,
+        statusText: proxyResponse.statusText,
+        headers: proxyResponse.headers,
+      });
+    } catch (error) {
+      console.error(`❌ Proxy error for ${url.pathname}:`, error);
+      
+      // Track error in call
+      const call = networkCalls[networkCalls.length - 1];
+      if (call) {
+        call.error = error.message;
+        call.responseStatus = 502;
+        broadcastUpdate({
+          type: "call_updated",
+          call: call,
+        });
+      }
+
+      return new Response(
+        JSON.stringify({ 
+          error: "Proxy error", 
+          message: error.message 
+        }),
+        {
+          status: 502,
+          headers: {
+            "Content-Type": "application/json",
+          },
+        }
+      );
+    }
   },
   websocket: {
     open(ws) {
