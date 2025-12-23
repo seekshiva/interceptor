@@ -3,8 +3,8 @@
   "version": "0.0.1",
   "type": "module",
   "scripts": {
-    "dev": "bun run src/index.js",
-    "start": "bun run src/index.js"
+    "dev": "bun run src/server.js",
+    "start": "bun run src/server.js"
   },
   "devDependencies": {},
   "dependencies": {}

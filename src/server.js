@@ -295,3 +295,4 @@ const server = serve({
 
 console.log(`🚀 Interceptor server running on http://localhost:${server.port}`);
 console.log(`📊 Dashboard available at http://localhost:${server.port}/app`);
+
