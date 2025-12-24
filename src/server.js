@@ -293,10 +293,111 @@ const server = serve({
         }
       }
 
-      // Handle SSE responses by streaming
+      // Handle SSE responses by streaming and capturing
       if (isSSE) {
         console.log(`📡 Streaming SSE response for ${url.pathname}`);
-        return new Response(proxyResponse.body, {
+        
+        // Initialize SSE capture in call object
+        if (call) {
+          call.sseEvents = [];
+          call.sseRawData = "";
+        }
+
+        // Tee the stream: one for client, one for capture
+        const [clientStream, captureStream] = proxyResponse.body.tee();
+
+        // Capture SSE events in the background
+        (async () => {
+          try {
+            const reader = captureStream.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+
+              // Decode chunk
+              const chunk = decoder.decode(value, { stream: true });
+              buffer += chunk;
+
+              // Parse SSE events (SSE format: "data: ...\n\n")
+              const lines = buffer.split("\n");
+              buffer = lines.pop() || ""; // Keep incomplete line in buffer
+
+              let currentEvent = { data: [], event: null, id: null };
+
+              for (const line of lines) {
+                if (line === "") {
+                  // Empty line indicates end of event
+                  if (currentEvent.data.length > 0 || currentEvent.event || currentEvent.id) {
+                    const eventData = currentEvent.data.join("\n");
+                    if (call) {
+                      call.sseEvents.push({
+                        timestamp: new Date().toISOString(),
+                        event: currentEvent.event || "message",
+                        id: currentEvent.id,
+                        data: eventData,
+                      });
+                      call.sseRawData += eventData + "\n";
+                      
+                      // Limit stored events to prevent memory issues (keep last 1000 events)
+                      if (call.sseEvents.length > 1000) {
+                        call.sseEvents.shift();
+                      }
+                      
+                      // Limit raw data size (keep last 1MB)
+                      if (call.sseRawData.length > 1024 * 1024) {
+                        call.sseRawData = call.sseRawData.slice(-1024 * 1024);
+                      }
+                    }
+                    
+                    // Broadcast update with new event
+                    if (call) {
+                      broadcastUpdate({
+                        type: "sse_event",
+                        callId: call.id,
+                        event: {
+                          timestamp: new Date().toISOString(),
+                          event: currentEvent.event || "message",
+                          id: currentEvent.id,
+                          data: eventData,
+                        },
+                        totalEvents: call.sseEvents.length,
+                      });
+                    }
+                  }
+                  currentEvent = { data: [], event: null, id: null };
+                } else if (line.startsWith("data:")) {
+                  currentEvent.data.push(line.substring(5).trimStart());
+                } else if (line.startsWith("event:")) {
+                  currentEvent.event = line.substring(6).trim();
+                } else if (line.startsWith("id:")) {
+                  currentEvent.id = line.substring(3).trim();
+                } else if (line.startsWith("retry:")) {
+                  // Ignore retry field
+                }
+              }
+            }
+
+            // Handle any remaining buffer
+            if (buffer.trim()) {
+              if (call) {
+                call.sseRawData += buffer;
+              }
+            }
+
+            console.log(`✅ SSE stream completed. Captured ${call?.sseEvents?.length || 0} events`);
+          } catch (error) {
+            console.error("❌ Error capturing SSE stream:", error);
+            if (call) {
+              call.sseError = error.message;
+            }
+          }
+        })();
+
+        // Return the client stream
+        return new Response(clientStream, {
           status: proxyResponse.status,
           statusText: proxyResponse.statusText,
           headers: proxyResponse.headers,

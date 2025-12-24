@@ -585,6 +585,121 @@
             color: #9ca3af;
             font-style: italic;
         }
+
+        .status-badge {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .status-badge.status-success {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .status-badge.status-redirect {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .status-badge.status-client-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-badge.status-server-error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .status-badge.status-info {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .sse-events-container {
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 12px;
+            background: #f9fafb;
+        }
+
+        .sse-event {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 8px;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .sse-event-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 8px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f3f4f6;
+            flex-wrap: wrap;
+        }
+
+        .sse-event-number {
+            font-weight: 600;
+            color: #667eea;
+            font-size: 12px;
+        }
+
+        .sse-event-time {
+            font-size: 11px;
+            color: #6b7280;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+
+        .sse-event-type {
+            background: #dbeafe;
+            color: #1e40af;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .sse-event-id {
+            font-size: 11px;
+            color: #6b7280;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+
+        .sse-event-data {
+            margin-top: 8px;
+        }
+
+        .sse-event-data pre {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            border: none;
+            font-size: 12px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
     </style>
 </head>
 <body>
@@ -706,6 +821,27 @@
                                 showCallDetails(data.call);
                             }
                         }
+                    } else if (data.type === 'sse_event') {
+                        // Update call with new SSE event
+                        const index = calls.findIndex(c => String(c.id) === String(data.callId));
+                        if (index !== -1) {
+                            const call = calls[index];
+                            if (!call.sseEvents) {
+                                call.sseEvents = [];
+                            }
+                            call.sseEvents.push(data.event);
+                            // Update raw data if available
+                            if (data.event.data) {
+                                if (!call.sseRawData) {
+                                    call.sseRawData = '';
+                                }
+                                call.sseRawData += data.event.data + '\n';
+                            }
+                            // If this is the selected call, update the detail view
+                            if (selectedCallId === data.callId) {
+                                updateSSEDisplay(call);
+                            }
+                        }
                     }
                 } catch (e) {
                     console.error('Error parsing WebSocket message:', e);
@@ -785,6 +921,11 @@
 
             list.innerHTML = filtered.map(call => {
                 const isSelected = selectedCallId === call.id;
+                const statusBadge = call.responseStatus !== undefined ? `
+                    <span class="status-badge status-${getStatusClass(call.responseStatus)}" style="font-size: 11px; padding: 3px 8px;">
+                        ${call.responseStatus}
+                    </span>
+                ` : '';
                 return `
                     <li class="calls-list-item ${isSelected ? 'selected' : ''}" 
                         data-call-id="${call.id}" 
@@ -796,6 +937,7 @@
                             <div class="calls-list-item-main">
                                 <div class="calls-list-item-header">
                                     <span class="calls-list-item-path">${escapeHtml(call.pathname)}</span>
+                                    ${statusBadge}
                                 </div>
                                 <div class="calls-list-item-meta">
                                     <span>${escapeHtml(call.ip)}</span>
@@ -939,6 +1081,110 @@
                 </div>
             `;
 
+            // Response Information
+            if (call.responseStatus !== undefined || call.responseHeaders || call.responseBody !== undefined) {
+                content += `
+                    <div class="detail-section">
+                        <div class="detail-section-title">Response Information</div>
+                        ${call.responseStatus !== undefined ? `
+                            <div class="detail-item">
+                                <div class="detail-label">Status Code</div>
+                                <div class="detail-value">
+                                    <span class="status-badge status-${getStatusClass(call.responseStatus)}">
+                                        ${call.responseStatus} ${getStatusText(call.responseStatus)}
+                                    </span>
+                                </div>
+                            </div>
+                        ` : ''}
+                        ${call.responseType ? `
+                            <div class="detail-item">
+                                <div class="detail-label">Response Type</div>
+                                <div class="detail-value">${escapeHtml(call.responseType.toUpperCase())}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+
+                // Response Headers (collapsible)
+                if (call.responseHeaders && Object.keys(call.responseHeaders).length > 0) {
+                    const responseHeadersId = `response-headers-${call.id}`;
+                    content += `
+                        <div class="detail-section">
+                            <div class="collapsible-section-title collapsed" onclick="toggleCollapsible('${responseHeadersId}')">Response Headers</div>
+                            <div class="collapsible-section-content collapsed" id="${responseHeadersId}">
+                                <table class="headers-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Header Name</th>
+                                            <th>Value</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        ${Object.entries(call.responseHeaders).map(([key, value]) => `
+                                            <tr>
+                                                <td>${escapeHtml(key)}</td>
+                                                <td>${escapeHtml(String(value))}</td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // Response Body
+                content += `
+                    <div class="detail-section">
+                        <div class="detail-section-title">Response Body</div>
+                        ${call.responseType === 'sse' ? `
+                            <div class="body-content">
+                                <div style="color: #059669; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between;">
+                                    <span>📡 Server-Sent Events (Streaming)</span>
+                                    ${call.sseEvents && call.sseEvents.length > 0 ? `
+                                        <span style="font-size: 12px; color: #6b7280;">
+                                            ${call.sseEvents.length} event${call.sseEvents.length !== 1 ? 's' : ''} captured
+                                        </span>
+                                    ` : ''}
+                                </div>
+                                ${call.sseEvents && call.sseEvents.length > 0 ? `
+                                    <div id="sse-events-${call.id}" class="sse-events-container">
+                                        ${call.sseEvents.map((event, idx) => formatSSEEvent(event, idx)).join('')}
+                                    </div>
+                                    ${call.sseRawData ? `
+                                        <div style="margin-top: 16px;">
+                                            <div class="detail-label" style="margin-bottom: 8px;">Raw SSE Data</div>
+                                            <div class="body-content" style="max-height: 300px;">
+                                                <pre style="white-space: pre-wrap; word-wrap: break-word; font-size: 12px;">${escapeHtml(call.sseRawData)}</pre>
+                                            </div>
+                                        </div>
+                                    ` : ''}
+                                ` : `
+                                    <div class="no-body" style="color: #6b7280;">
+                                        Waiting for SSE events...
+                                    </div>
+                                `}
+                            </div>
+                        ` : call.responseBody !== undefined && call.responseBody !== null ? `
+                            <div class="body-content">
+                                <pre>${formatBody(call.responseBodyParsed || call.responseBody)}</pre>
+                            </div>
+                        ` : call.responseStatus !== undefined ? `
+                            <div class="no-body">No response body available</div>
+                        ` : `
+                            <div class="no-body">Response not yet received</div>
+                        `}
+                    </div>
+                `;
+            } else {
+                content += `
+                    <div class="detail-section">
+                        <div class="detail-section-title">Response Information</div>
+                        <div class="no-body">Waiting for response...</div>
+                    </div>
+                `;
+            }
+
             detailView.innerHTML = content;
         }
 
@@ -952,6 +1198,108 @@
             }
             
             return String(body);
+        }
+
+        function getStatusClass(status) {
+            if (status >= 200 && status < 300) return 'success';
+            if (status >= 300 && status < 400) return 'redirect';
+            if (status >= 400 && status < 500) return 'client-error';
+            if (status >= 500) return 'server-error';
+            return 'info';
+        }
+
+        function getStatusText(status) {
+            const statusTexts = {
+                200: 'OK',
+                201: 'Created',
+                204: 'No Content',
+                301: 'Moved Permanently',
+                302: 'Found',
+                304: 'Not Modified',
+                400: 'Bad Request',
+                401: 'Unauthorized',
+                403: 'Forbidden',
+                404: 'Not Found',
+                500: 'Internal Server Error',
+                502: 'Bad Gateway',
+                503: 'Service Unavailable',
+            };
+            return statusTexts[status] || '';
+        }
+
+        function formatSSEEvent(event, index) {
+            const time = new Date(event.timestamp).toLocaleTimeString();
+            let dataDisplay = event.data;
+            
+            // Try to format as JSON if possible
+            try {
+                const parsed = JSON.parse(event.data);
+                dataDisplay = JSON.stringify(parsed, null, 2);
+            } catch (e) {
+                // Not JSON, use as-is
+            }
+
+            return `
+                <div class="sse-event" data-event-index="${index}">
+                    <div class="sse-event-header">
+                        <span class="sse-event-number">#${index + 1}</span>
+                        <span class="sse-event-time">${time}</span>
+                        ${event.event ? `<span class="sse-event-type">${escapeHtml(event.event)}</span>` : ''}
+                        ${event.id ? `<span class="sse-event-id">ID: ${escapeHtml(event.id)}</span>` : ''}
+                    </div>
+                    <div class="sse-event-data">
+                        <pre>${escapeHtml(dataDisplay)}</pre>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateSSEDisplay(call) {
+            if (call.responseType !== 'sse') return;
+            
+            const containerId = `sse-events-${call.id}`;
+            const container = document.getElementById(containerId);
+            if (!container) return;
+
+            // Update event count
+            const header = container.previousElementSibling;
+            if (header && call.sseEvents) {
+                const countSpan = header.querySelector('span:last-child');
+                if (countSpan) {
+                    countSpan.textContent = `${call.sseEvents.length} event${call.sseEvents.length !== 1 ? 's' : ''} captured`;
+                }
+            }
+
+            // Update events
+            if (call.sseEvents && call.sseEvents.length > 0) {
+                container.innerHTML = call.sseEvents.map((event, idx) => formatSSEEvent(event, idx)).join('');
+                
+                // Scroll to bottom to show latest event
+                container.scrollTop = container.scrollHeight;
+            }
+
+            // Update or create raw data section
+            let rawDataSection = container.nextElementSibling;
+            if (call.sseRawData) {
+                if (!rawDataSection || !rawDataSection.classList.contains('sse-raw-data-section')) {
+                    // Create raw data section if it doesn't exist
+                    rawDataSection = document.createElement('div');
+                    rawDataSection.className = 'sse-raw-data-section';
+                    rawDataSection.style.marginTop = '16px';
+                    rawDataSection.innerHTML = `
+                        <div class="detail-label" style="margin-bottom: 8px;">Raw SSE Data</div>
+                        <div class="body-content" style="max-height: 300px;">
+                            <pre style="white-space: pre-wrap; word-wrap: break-word; font-size: 12px;"></pre>
+                        </div>
+                    `;
+                    container.parentNode.insertBefore(rawDataSection, container.nextSibling);
+                }
+                const pre = rawDataSection.querySelector('pre');
+                if (pre) {
+                    pre.textContent = call.sseRawData;
+                    pre.scrollTop = pre.scrollHeight;
+                }
+            }
         }
 
         function toggleCollapsible(id) {
