@@ -6,6 +6,7 @@ function App() {
     const [filterValue, setFilterValue] = useState('');
     const [selectedCallId, setSelectedCallId] = useState(null);
     const [connected, setConnected] = useState(false);
+    const [isLeftPaneExpanded, setIsLeftPaneExpanded] = useState(false);
     const wsRef = useRef(null);
     const listRef = useRef(null);
     const reconnectTimeoutRef = useRef(null);
@@ -62,6 +63,20 @@ function App() {
                             if (data.event.data) {
                                 updated.sseRawData = (updated.sseRawData || '') + data.event.data + '\n';
                             }
+                            return updated;
+                        }
+                        return c;
+                    }));
+                } else if (data.type === 'response_body_chunk') {
+                    setCalls(prev => prev.map(c => {
+                        if (String(c.id) === String(data.callId)) {
+                            const updated = { ...c };
+                            updated.responseBody = (updated.responseBody || '') + data.chunk;
+                            if (!updated.responseBodyChunks) updated.responseBodyChunks = [];
+                            updated.responseBodyChunks = [...updated.responseBodyChunks, {
+                                timestamp: new Date().toISOString(),
+                                chunk: data.chunk,
+                            }];
                             return updated;
                         }
                         return c;
@@ -141,15 +156,24 @@ function App() {
 
     return (
         <div className="container">
-            <Header 
-                totalRequests={calls.length} 
-                activeConnections={0} 
-                connected={connected} 
-            />
             <div className="dashboard">
-                <div className="left-pane">
+                <button 
+                    className={`sidebar-toggle ${isLeftPaneExpanded ? 'expanded' : ''}`}
+                    onClick={() => setIsLeftPaneExpanded(!isLeftPaneExpanded)}
+                    title={isLeftPaneExpanded ? 'Collapse sidebar' : 'Expand sidebar'}
+                >
+                    <span className="toggle-icon">☰</span>
+                </button>
+                <div className={`left-pane ${isLeftPaneExpanded ? 'expanded' : 'collapsed'}`}>
                     <div className="pane-header">
                         <h2>Network Requests</h2>
+                        <button 
+                            className="close-sidebar-btn"
+                            onClick={() => setIsLeftPaneExpanded(false)}
+                            title="Close sidebar"
+                        >
+                            ×
+                        </button>
                     </div>
                     <div className="controls">
                         <input 

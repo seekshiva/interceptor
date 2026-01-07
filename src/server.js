@@ -424,11 +424,126 @@ const server = serve({
         });
       }
 
-      // For regular responses, read and forward
+      // For regular responses, stream and track chunks
+      // Check if response is likely to be streaming (text-based content types)
+      const isTextResponse = contentType.includes("text/") || 
+                            contentType.includes("application/json") ||
+                            contentType.includes("application/x-ndjson") ||
+                            contentType.includes("application/x-json-stream");
+
+      // For text-based responses, stream and track chunks
+      if (isTextResponse && call && proxyResponse.body) {
+        // Initialize response body tracking for streaming
+        call.responseBody = "";
+        call.responseBodyChunks = [];
+        console.log(`📡 Streaming response body for ${url.pathname}`);
+        
+        // Tee the stream: one for client, one for capture
+        const [clientStream, captureStream] = proxyResponse.body.tee();
+
+        // Capture response body chunks in the background
+        (async () => {
+          try {
+            const reader = captureStream.getReader();
+            const decoder = new TextDecoder();
+            let totalSize = 0;
+            const maxSize = 10 * 1024 * 1024; // 10MB limit
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+
+              totalSize += value.byteLength;
+              
+              // Stop tracking if response is too large
+              if (totalSize > maxSize) {
+                console.warn(`⚠️ Response body too large (${totalSize} bytes), stopping tracking`);
+                if (call) {
+                  call.responseBody = call.responseBody + "\n[Response too large, truncated...]";
+                }
+                break;
+              }
+
+              // Decode chunk
+              const chunk = decoder.decode(value, { stream: true });
+              
+              if (call && chunk) {
+                // Append to response body
+                call.responseBody = (call.responseBody || "") + chunk;
+                call.responseBodyChunks = call.responseBodyChunks || [];
+                call.responseBodyChunks.push({
+                  timestamp: new Date().toISOString(),
+                  chunk: chunk,
+                });
+
+                // Broadcast incremental update
+                broadcastUpdate({
+                  type: "response_body_chunk",
+                  callId: call.id,
+                  chunk: chunk,
+                  totalLength: call.responseBody.length,
+                });
+              }
+            }
+
+            // Try to parse as JSON if content-type suggests it (only at the end)
+            if (call && call.responseBody && contentType.includes("application/json")) {
+              try {
+                call.responseBodyParsed = JSON.parse(call.responseBody);
+              } catch (e) {
+                // Not valid JSON, might be streaming JSON or incomplete
+                // Try to parse as NDJSON (newline-delimited JSON)
+                try {
+                  const lines = call.responseBody.trim().split('\n').filter(line => line.trim());
+                  if (lines.length > 1) {
+                    call.responseBodyParsed = lines.map(line => {
+                      try {
+                        return JSON.parse(line);
+                      } catch {
+                        return line;
+                      }
+                    });
+                  }
+                } catch (e2) {
+                  // Not NDJSON either, keep as text
+                }
+              }
+            }
+
+            // Broadcast final update
+            if (call) {
+              broadcastUpdate({
+                type: "call_updated",
+                call: call,
+              });
+            }
+
+            console.log(`✅ Response stream completed. Captured ${call?.responseBody?.length || 0} characters`);
+          } catch (error) {
+            console.error("❌ Error capturing response stream:", error);
+            if (call) {
+              call.responseError = error.message;
+              broadcastUpdate({
+                type: "call_updated",
+                call: call,
+              });
+            }
+          }
+        })();
+
+        // Return the client stream
+        return new Response(clientStream, {
+          status: proxyResponse.status,
+          statusText: proxyResponse.statusText,
+          headers: proxyResponse.headers,
+        });
+      }
+
+      // For non-text responses or if streaming is not applicable, read and forward
       const responseBody = await proxyResponse.arrayBuffer();
       console.log(`✅ Proxied response: ${proxyResponse.status} ${responseBody.byteLength} bytes`);
 
-      // Track response body for non-SSE responses (limit size to prevent memory issues)
+      // Track response body for non-streaming responses (limit size to prevent memory issues)
       if (call && responseBody.byteLength < 1024 * 1024) { // Only track if < 1MB
         try {
           const decoder = new TextDecoder();

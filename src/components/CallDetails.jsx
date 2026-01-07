@@ -1,5 +1,14 @@
 // Call Details Component
 function CallDetails({ call }) {
+    const responseBodyRef = React.useRef(null);
+
+    // Auto-scroll response body as it streams
+    React.useEffect(() => {
+        if (responseBodyRef.current && call?.responseBodyChunks) {
+            responseBodyRef.current.scrollTop = responseBodyRef.current.scrollHeight;
+        }
+    }, [call?.responseBodyChunks?.length, call?.responseBody?.length]);
+
     if (!call) {
         return (
             <div className="detail-view-empty">
@@ -103,9 +112,32 @@ function CallDetails({ call }) {
                 <div className="detail-section-title">Response Body</div>
                 {call.responseType === 'sse' ? (
                     <SSEEvents call={call} />
-                ) : call.responseBody !== undefined && call.responseBody !== null ? (
+                ) : call.responseBodyChunks !== undefined ? (
+                    // Streaming response (chunks array exists, even if empty)
+                    call.responseBody && call.responseBody !== '' ? (
+                        <div className="body-content">
+                            <div style={{color: '#059669', fontWeight: 600, marginBottom: '8px', fontSize: '12px'}}>
+                                {call.responseBodyChunks.length > 0 ? (
+                                    <span>📡 Streaming ({call.responseBodyChunks.length} chunks, {call.responseBody.length} chars)</span>
+                                ) : (
+                                    <span>✅ Complete</span>
+                                )}
+                            </div>
+                            <div ref={responseBodyRef} style={{maxHeight: '500px', overflow: 'auto'}}>
+                                <pre>{formatBody(call.responseBodyParsed || call.responseBody)}</pre>
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="no-body" style={{color: '#059669'}}>📡 Waiting for response stream...</div>
+                    )
+                ) : call.responseBody !== undefined && call.responseBody !== null && call.responseBody !== '' ? (
                     <div className="body-content">
-                        <pre>{formatBody(call.responseBodyParsed || call.responseBody)}</pre>
+                        <div style={{color: '#059669', fontWeight: 600, marginBottom: '8px', fontSize: '12px'}}>
+                            <span>✅ Complete</span>
+                        </div>
+                        <div ref={responseBodyRef} style={{maxHeight: '500px', overflow: 'auto'}}>
+                            <pre>{formatBody(call.responseBodyParsed || call.responseBody)}</pre>
+                        </div>
                     </div>
                 ) : call.responseStatus !== undefined ? (
                     <div className="no-body">No response body available</div>

@@ -102,6 +102,44 @@
             overflow: hidden;
             background: white;
             margin: 0;
+            position: relative;
+        }
+
+        .sidebar-toggle {
+            position: fixed;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            z-index: 1001;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 0 8px 8px 0;
+            width: 40px;
+            height: 60px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
+            transition: background 0.2s ease;
+            font-size: 20px;
+        }
+
+        .sidebar-toggle:hover {
+            background: #5568d3;
+        }
+
+        .sidebar-toggle.expanded {
+            background: #9ca3af;
+        }
+
+        .sidebar-toggle.expanded:hover {
+            background: #6b7280;
+        }
+
+        .toggle-icon {
+            display: block;
         }
 
         .left-pane {
@@ -112,6 +150,56 @@
             flex-direction: column;
             overflow: hidden;
             background: #f9fafb;
+            transition: transform 0.3s ease, width 0.3s ease, min-width 0.3s ease, max-width 0.3s ease, opacity 0.3s ease;
+            position: relative;
+            z-index: 100;
+        }
+
+        .left-pane.collapsed {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            transform: translateX(-100%);
+            width: 40% !important;
+            min-width: 400px !important;
+            max-width: none !important;
+            border-right: none;
+            overflow: hidden;
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .left-pane.expanded {
+            position: relative;
+            transform: translateX(0);
+            opacity: 1;
+            visibility: visible;
+            pointer-events: auto;
+        }
+
+        .close-sidebar-btn {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            background: transparent;
+            border: none;
+            font-size: 28px;
+            color: #6b7280;
+            cursor: pointer;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .close-sidebar-btn:hover {
+            background: #f3f4f6;
+            color: #1f2937;
         }
 
         .right-pane {
@@ -120,6 +208,8 @@
             flex-direction: column;
             overflow: hidden;
             background: white;
+            transition: width 0.3s ease;
+            width: 100%;
         }
 
         .pane-header {
