@@ -132,6 +132,26 @@ const server = serve({
       return;
     }
 
+    // Serve static JavaScript/JSX files
+    if (url.pathname.startsWith("/") && (url.pathname.endsWith(".js") || url.pathname.endsWith(".jsx"))) {
+      const filePath = url.pathname.startsWith("/components/")
+        ? join(import.meta.dir, "components", url.pathname.replace("/components/", ""))
+        : join(import.meta.dir, url.pathname.substring(1));
+      
+      try {
+        const content = readFileSync(filePath, "utf-8");
+        const contentType = url.pathname.endsWith(".jsx") ? "text/babel" : "application/javascript";
+        return new Response(content, {
+          headers: {
+            "Content-Type": contentType,
+          },
+        });
+      } catch (error) {
+        console.error(`Error reading file ${filePath}:`, error);
+        return new Response("File not found", { status: 404 });
+      }
+    }
+
     // Serve the dashboard app - ONLY for exact /app path
     if (url.pathname === "/app" || url.pathname === "/app/") {
       console.log("📄 Serving HTML dashboard for", url.pathname);
