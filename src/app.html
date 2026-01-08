@@ -831,6 +831,186 @@
             white-space: pre-wrap;
             word-wrap: break-word;
         }
+
+        /* LLM Request Body Styles */
+        .llm-request-body {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 16px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .llm-model-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 6px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+        }
+
+        .llm-model-label {
+            font-size: 12px;
+            opacity: 0.9;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .llm-model-name {
+            font-size: 16px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+
+        .llm-section {
+            margin-bottom: 20px;
+        }
+
+        .llm-section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #374151;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .llm-messages-list,
+        .llm-system-messages {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .llm-message {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .llm-message-user {
+            border-left: 3px solid #667eea;
+        }
+
+        .llm-message-assistant {
+            border-left: 3px solid #10b981;
+        }
+
+        .llm-message-system {
+            border-left: 3px solid #f59e0b;
+        }
+
+        .llm-message-role {
+            background: #f3f4f6;
+            padding: 8px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            color: #6b7280;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .llm-message-content {
+            padding: 12px;
+        }
+
+        .llm-content-array {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .llm-content-item {
+            margin-bottom: 8px;
+        }
+
+        .llm-content-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .llm-text-content {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            border: none;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            color: #1f2937;
+        }
+
+        .llm-content-other {
+            background: #f9fafb;
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid #e5e7eb;
+        }
+
+        .llm-content-type {
+            font-size: 11px;
+            font-weight: 600;
+            color: #6b7280;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+
+        .llm-content-other pre {
+            margin: 0;
+            font-size: 12px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+
+        .llm-tools-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .llm-tool-item {
+            background: white;
+            border: 1px solid #e5e7eb;
+            border-radius: 6px;
+            padding: 12px;
+        }
+
+        .llm-tool-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-bottom: 6px;
+            font-family: 'Monaco', 'Menlo', monospace;
+        }
+
+        .llm-tool-description {
+            font-size: 12px;
+            color: #6b7280;
+            margin-bottom: 8px;
+            line-height: 1.5;
+        }
+
+        .llm-tool-schema {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid #f3f4f6;
+        }
+
+        .llm-tool-schema pre {
+            margin: 0;
+            font-size: 11px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            background: #f9fafb;
+            padding: 8px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
     </style>
 </head>
 <body>

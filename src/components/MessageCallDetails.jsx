@@ -1,3 +1,127 @@
+// LLM Request Body Component - Custom rendering for LLM API calls
+function LLMRequestBody({ body }) {
+    let parsedBody;
+    try {
+        parsedBody = typeof body === 'string' ? JSON.parse(body) : body;
+    } catch (e) {
+        // If parsing fails, fall back to regular display
+        return (
+            <div className="body-content">
+                <pre>{formatBody(body)}</pre>
+            </div>
+        );
+    }
+
+    const { model, messages, system, tools } = parsedBody;
+
+    return (
+        <div className="llm-request-body">
+            {/* Model Name - Highlighted at top */}
+            {model && (
+                <div className="llm-model-badge">
+                    <span className="llm-model-label">Model:</span>
+                    <span className="llm-model-name">{model}</span>
+                </div>
+            )}
+
+            {/* System Messages */}
+            {system && Array.isArray(system) && system.length > 0 && (
+                <div className="llm-section">
+                    <div className="llm-section-title">System Messages</div>
+                    <div className="llm-system-messages">
+                        {system.map((sysMsg, idx) => (
+                            <div key={idx} className="llm-message llm-message-system">
+                                <div className="llm-message-role">system</div>
+                                <div className="llm-message-content">
+                                    {sysMsg.type === 'text' ? (
+                                        <pre className="llm-text-content">{sysMsg.text}</pre>
+                                    ) : (
+                                        <pre>{JSON.stringify(sysMsg, null, 2)}</pre>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Messages */}
+            {messages && Array.isArray(messages) && messages.length > 0 && (
+                <div className="llm-section">
+                    <div className="llm-section-title">Messages</div>
+                    <div className="llm-messages-list">
+                        {messages.map((msg, idx) => (
+                            <div key={idx} className={`llm-message llm-message-${msg.role}`}>
+                                <div className="llm-message-role">{msg.role}</div>
+                                <div className="llm-message-content">
+                                    {Array.isArray(msg.content) ? (
+                                        <div className="llm-content-array">
+                                            {msg.content.map((contentItem, contentIdx) => (
+                                                <div key={contentIdx} className="llm-content-item">
+                                                    {contentItem.type === 'text' ? (
+                                                        <pre className="llm-text-content">{contentItem.text}</pre>
+                                                    ) : (
+                                                        <div className="llm-content-other">
+                                                            <div className="llm-content-type">{contentItem.type}</div>
+                                                            <pre>{JSON.stringify(contentItem, null, 2)}</pre>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : typeof msg.content === 'string' ? (
+                                        <pre className="llm-text-content">{msg.content}</pre>
+                                    ) : (
+                                        <pre>{JSON.stringify(msg.content, null, 2)}</pre>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Tools - Collapsed by default */}
+            {tools && Array.isArray(tools) && tools.length > 0 && (
+                <CollapsibleSection title={`Tools (${tools.length})`} defaultCollapsed={true}>
+                    <div className="llm-tools-list">
+                        {tools.map((tool, idx) => (
+                            <div key={idx} className="llm-tool-item">
+                                <div className="llm-tool-name">{tool.name}</div>
+                                {tool.description && (
+                                    <div className="llm-tool-description">{tool.description}</div>
+                                )}
+                                {tool.input_schema && (
+                                    <div className="llm-tool-schema">
+                                        <pre>{JSON.stringify(tool.input_schema, null, 2)}</pre>
+                                    </div>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                </CollapsibleSection>
+            )}
+
+            {/* Other fields - show as JSON if present */}
+            {(() => {
+                const otherFields = { ...parsedBody };
+                delete otherFields.model;
+                delete otherFields.messages;
+                delete otherFields.system;
+                delete otherFields.tools;
+                const hasOtherFields = Object.keys(otherFields).length > 0;
+                return hasOtherFields ? (
+                    <CollapsibleSection title="Other Parameters" defaultCollapsed={true}>
+                        <div className="body-content">
+                            <pre>{JSON.stringify(otherFields, null, 2)}</pre>
+                        </div>
+                    </CollapsibleSection>
+                ) : null;
+            })()}
+        </div>
+    );
+}
+
 // Message Call Details Component (for /v1/messages calls)
 function MessageCallDetails({ call }) {
     const responseBodyRef = React.useRef(null);
@@ -53,9 +177,7 @@ function MessageCallDetails({ call }) {
             <div className="detail-section">
                 <div className="detail-section-title">Request Body</div>
                 {call.body !== null && call.body !== undefined ? (
-                    <div className="body-content">
-                        <pre>{formatBody(call.body)}</pre>
-                    </div>
+                    <LLMRequestBody body={call.body} />
                 ) : (
                     <div className="no-body">No body content for this request</div>
                 )}
