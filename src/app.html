@@ -1011,11 +1011,280 @@
             border-radius: 4px;
             overflow-x: auto;
         }
+
+        /* Markdown Content Styles */
+        .llm-markdown-content {
+            font-size: 13px;
+            line-height: 1.6;
+            color: #1f2937;
+        }
+
+        .llm-markdown-content h1,
+        .llm-markdown-content h2,
+        .llm-markdown-content h3,
+        .llm-markdown-content h4,
+        .llm-markdown-content h5,
+        .llm-markdown-content h6 {
+            margin-top: 16px;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .llm-markdown-content h1 { font-size: 20px; }
+        .llm-markdown-content h2 { font-size: 18px; }
+        .llm-markdown-content h3 { font-size: 16px; }
+        .llm-markdown-content h4 { font-size: 14px; }
+        .llm-markdown-content h5 { font-size: 13px; }
+        .llm-markdown-content h6 { font-size: 12px; }
+
+        .llm-markdown-content p {
+            margin: 8px 0;
+        }
+
+        .llm-markdown-content ul,
+        .llm-markdown-content ol {
+            margin: 8px 0;
+            padding-left: 24px;
+        }
+
+        .llm-markdown-content li {
+            margin: 4px 0;
+        }
+
+        .llm-markdown-content code {
+            background: #f3f4f6;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 12px;
+            color: #dc2626;
+        }
+
+        .llm-markdown-content pre {
+            background: #f3f4f6;
+            padding: 12px;
+            border-radius: 6px;
+            overflow-x: auto;
+            margin: 12px 0;
+            border: 1px solid #e5e7eb;
+        }
+
+        .llm-markdown-content pre code {
+            background: transparent;
+            padding: 0;
+            color: #1f2937;
+            font-size: 12px;
+        }
+
+        .llm-markdown-content blockquote {
+            border-left: 4px solid #667eea;
+            padding-left: 16px;
+            margin: 12px 0;
+            color: #6b7280;
+            font-style: italic;
+        }
+
+        .llm-markdown-content table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 12px 0;
+        }
+
+        .llm-markdown-content table th,
+        .llm-markdown-content table td {
+            border: 1px solid #e5e7eb;
+            padding: 8px 12px;
+            text-align: left;
+        }
+
+        .llm-markdown-content table th {
+            background: #f9fafb;
+            font-weight: 600;
+        }
+
+        .llm-markdown-content a {
+            color: #667eea;
+            text-decoration: none;
+        }
+
+        .llm-markdown-content a:hover {
+            text-decoration: underline;
+        }
+
+        .llm-markdown-content hr {
+            border: none;
+            border-top: 1px solid #e5e7eb;
+            margin: 16px 0;
+        }
+
+        .llm-markdown-content strong {
+            font-weight: 600;
+        }
+
+        .llm-markdown-content em {
+            font-style: italic;
+        }
+
+        /* Custom Tag Styles */
+        .llm-custom-tag {
+            margin: 16px 0;
+            border-radius: 6px;
+            overflow: hidden;
+            border: 1px solid;
+        }
+
+        .llm-custom-tag-header {
+            padding: 8px 12px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid;
+        }
+
+        .llm-custom-tag-content {
+            padding: 12px;
+            font-size: 13px;
+            line-height: 1.6;
+        }
+
+        /* Example tag */
+        .llm-custom-tag-example {
+            background: #eff6ff;
+            border-color: #3b82f6;
+        }
+
+        .llm-custom-tag-example .llm-custom-tag-header {
+            background: #dbeafe;
+            color: #1e40af;
+            border-bottom-color: #93c5fd;
+        }
+
+        /* System requirement tag */
+        .llm-custom-tag-system-requirement,
+        .llm-custom-tag-requirement {
+            background: #fef3c7;
+            border-color: #f59e0b;
+        }
+
+        .llm-custom-tag-system-requirement .llm-custom-tag-header,
+        .llm-custom-tag-requirement .llm-custom-tag-header {
+            background: #fde68a;
+            color: #92400e;
+            border-bottom-color: #fcd34d;
+        }
+
+        /* System reminder tag */
+        .llm-custom-tag-system-reminder,
+        .llm-custom-tag-reminder {
+            background: #f0f9ff;
+            border-color: #0ea5e9;
+        }
+
+        .llm-custom-tag-system-reminder .llm-custom-tag-header,
+        .llm-custom-tag-reminder .llm-custom-tag-header {
+            background: #e0f2fe;
+            color: #0c4a6e;
+            border-bottom-color: #7dd3fc;
+        }
+
+        /* Note tag */
+        .llm-custom-tag-note {
+            background: #f0fdf4;
+            border-color: #22c55e;
+        }
+
+        .llm-custom-tag-note .llm-custom-tag-header {
+            background: #dcfce7;
+            color: #166534;
+            border-bottom-color: #86efac;
+        }
+
+        /* Important tag */
+        .llm-custom-tag-important {
+            background: #fef2f2;
+            border-color: #ef4444;
+        }
+
+        .llm-custom-tag-important .llm-custom-tag-header {
+            background: #fee2e2;
+            color: #991b1b;
+            border-bottom-color: #fca5a5;
+        }
+
+        /* Warning tag */
+        .llm-custom-tag-warning {
+            background: #fff7ed;
+            border-color: #f97316;
+        }
+
+        .llm-custom-tag-warning .llm-custom-tag-header {
+            background: #ffedd5;
+            color: #9a3412;
+            border-bottom-color: #fdba74;
+        }
+
+        /* Tip tag */
+        .llm-custom-tag-tip {
+            background: #f5f3ff;
+            border-color: #a855f7;
+        }
+
+        .llm-custom-tag-tip .llm-custom-tag-header {
+            background: #ede9fe;
+            color: #6b21a8;
+            border-bottom-color: #c4b5fd;
+        }
+
+        /* Instruction tag */
+        .llm-custom-tag-instruction,
+        .llm-custom-tag-guideline {
+            background: #ecfdf5;
+            border-color: #10b981;
+        }
+
+        .llm-custom-tag-instruction .llm-custom-tag-header,
+        .llm-custom-tag-guideline .llm-custom-tag-header {
+            background: #d1fae5;
+            color: #065f46;
+            border-bottom-color: #6ee7b7;
+        }
+
+        /* Rule tag */
+        .llm-custom-tag-rule,
+        .llm-custom-tag-constraint {
+            background: #fefce8;
+            border-color: #eab308;
+        }
+
+        .llm-custom-tag-rule .llm-custom-tag-header,
+        .llm-custom-tag-constraint .llm-custom-tag-header {
+            background: #fef9c3;
+            color: #854d0e;
+            border-bottom-color: #fde047;
+        }
+
+        /* Default style for unknown custom tags */
+        .llm-custom-tag:not(.llm-custom-tag-example):not(.llm-custom-tag-system-requirement):not(.llm-custom-tag-requirement):not(.llm-custom-tag-system-reminder):not(.llm-custom-tag-reminder):not(.llm-custom-tag-note):not(.llm-custom-tag-important):not(.llm-custom-tag-warning):not(.llm-custom-tag-tip):not(.llm-custom-tag-instruction):not(.llm-custom-tag-guideline):not(.llm-custom-tag-rule):not(.llm-custom-tag-constraint) {
+            background: #f9fafb;
+            border-color: #9ca3af;
+        }
+
+        .llm-custom-tag:not(.llm-custom-tag-example):not(.llm-custom-tag-system-requirement):not(.llm-custom-tag-requirement):not(.llm-custom-tag-system-reminder):not(.llm-custom-tag-reminder):not(.llm-custom-tag-note):not(.llm-custom-tag-important):not(.llm-custom-tag-warning):not(.llm-custom-tag-tip):not(.llm-custom-tag-instruction):not(.llm-custom-tag-guideline):not(.llm-custom-tag-rule):not(.llm-custom-tag-constraint) .llm-custom-tag-header {
+            background: #f3f4f6;
+            color: #4b5563;
+            border-bottom-color: #d1d5db;
+        }
     </style>
 </head>
 <body>
     <div id="root"></div>
 
+    <!-- Markdown libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+    
     <!-- React and ReactDOM from CDN -->
     <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>

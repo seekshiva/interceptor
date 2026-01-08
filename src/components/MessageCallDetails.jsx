@@ -1,3 +1,67 @@
+// Helper function to preprocess custom XML-like tags
+function preprocessCustomTags(text) {
+    if (!text || typeof text !== 'string') return text;
+    
+    // List of known custom tags to highlight
+    const customTags = [
+        'example', 'system-requirement', 'system-reminder', 
+        'requirement', 'note', 'important', 'warning', 'tip',
+        'instruction', 'guideline', 'rule', 'constraint'
+    ];
+    
+    let processed = text;
+    
+    // Convert custom tags to styled divs
+    // Process in reverse order to handle nested tags correctly
+    customTags.forEach(tag => {
+        // Match opening tags (with optional attributes and whitespace)
+        const openTagRegex = new RegExp(`<${tag}(\\s[^>]*)?>`, 'gi');
+        // Match closing tags
+        const closeTagRegex = new RegExp(`</${tag}>`, 'gi');
+        
+        // Replace opening tags with styled div
+        processed = processed.replace(openTagRegex, (match) => {
+            // Extract attributes if any (but don't use them for now)
+            return `<div class="llm-custom-tag llm-custom-tag-${tag}"><div class="llm-custom-tag-header">${tag.replace(/-/g, ' ')}</div><div class="llm-custom-tag-content">`;
+        });
+        
+        // Replace closing tags
+        processed = processed.replace(closeTagRegex, '</div></div>');
+    });
+    
+    return processed;
+}
+
+// Helper function to render markdown safely
+function renderMarkdown(text) {
+    if (!text || typeof text !== 'string') return text;
+    
+    try {
+        // Check if marked and DOMPurify are available
+        if (typeof marked !== 'undefined' && typeof DOMPurify !== 'undefined') {
+            // Preprocess custom tags first
+            const preprocessed = preprocessCustomTags(text);
+            
+            // Parse markdown
+            const html = marked.parse(preprocessed);
+            
+            // Configure DOMPurify to allow our custom tag classes
+            const sanitized = DOMPurify.sanitize(html, {
+                ALLOWED_TAGS: ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'em', 'ul', 'ol', 'li', 'code', 'pre', 'blockquote', 'a', 'hr', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'div', 'span'],
+                ALLOWED_ATTR: ['href', 'class', 'data-original'],
+                ALLOW_DATA_ATTR: true
+            });
+            
+            return <div className="llm-markdown-content" dangerouslySetInnerHTML={{ __html: sanitized }} />;
+        }
+    } catch (e) {
+        console.error('Error rendering markdown:', e);
+    }
+    
+    // Fallback to plain text
+    return <pre className="llm-text-content">{text}</pre>;
+}
+
 // LLM Request Body Component - Custom rendering for LLM API calls
 function LLMRequestBody({ body }) {
     let parsedBody;
@@ -34,7 +98,7 @@ function LLMRequestBody({ body }) {
                                 <div className="llm-message-role">system</div>
                                 <div className="llm-message-content">
                                     {sysMsg.type === 'text' ? (
-                                        <pre className="llm-text-content">{sysMsg.text}</pre>
+                                        renderMarkdown(sysMsg.text)
                                     ) : (
                                         <pre>{JSON.stringify(sysMsg, null, 2)}</pre>
                                     )}
@@ -59,7 +123,7 @@ function LLMRequestBody({ body }) {
                                             {msg.content.map((contentItem, contentIdx) => (
                                                 <div key={contentIdx} className="llm-content-item">
                                                     {contentItem.type === 'text' ? (
-                                                        <pre className="llm-text-content">{contentItem.text}</pre>
+                                                        renderMarkdown(contentItem.text)
                                                     ) : (
                                                         <div className="llm-content-other">
                                                             <div className="llm-content-type">{contentItem.type}</div>
@@ -70,7 +134,7 @@ function LLMRequestBody({ body }) {
                                             ))}
                                         </div>
                                     ) : typeof msg.content === 'string' ? (
-                                        <pre className="llm-text-content">{msg.content}</pre>
+                                        renderMarkdown(msg.content)
                                     ) : (
                                         <pre>{JSON.stringify(msg.content, null, 2)}</pre>
                                     )}
