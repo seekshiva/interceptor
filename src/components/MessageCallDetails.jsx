@@ -189,13 +189,41 @@ function LLMRequestBody({ body }) {
 // Message Call Details Component (for /v1/messages calls)
 function MessageCallDetails({ call }) {
     const responseBodyRef = React.useRef(null);
+    const detailViewRef = React.useRef(null);
 
-    // Auto-scroll response body as it streams
+    // Auto-scroll response body as it streams (for non-SSE responses)
     React.useEffect(() => {
         if (responseBodyRef.current && call?.responseBodyChunks) {
             responseBodyRef.current.scrollTop = responseBodyRef.current.scrollHeight;
         }
     }, [call?.responseBodyChunks?.length, call?.responseBody?.length]);
+
+    // Auto-scroll entire detail view to bottom when SSE data streams in
+    React.useEffect(() => {
+        if (detailViewRef.current && call?.responseType === 'sse') {
+            // Use requestAnimationFrame to ensure DOM has updated
+            requestAnimationFrame(() => {
+                if (detailViewRef.current) {
+                    // Try scrolling the detail-view container
+                    const container = detailViewRef.current;
+                    const isNearBottom = container.scrollHeight - container.scrollTop - container.clientHeight < 100;
+                    
+                    if (isNearBottom) {
+                        container.scrollTop = container.scrollHeight;
+                    }
+                    
+                    // Also try scrolling the parent message-call-details container if it exists
+                    const parentContainer = container.closest('.message-call-details');
+                    if (parentContainer) {
+                        const parentIsNearBottom = parentContainer.scrollHeight - parentContainer.scrollTop - parentContainer.clientHeight < 100;
+                        if (parentIsNearBottom) {
+                            parentContainer.scrollTop = parentContainer.scrollHeight;
+                        }
+                    }
+                }
+            });
+        }
+    }, [call?.sseRawData, call?.sseEvents?.length, call?.responseType]);
 
     if (!call) {
         return (
@@ -206,7 +234,7 @@ function MessageCallDetails({ call }) {
     }
 
     return (
-        <div className="detail-view">
+        <div className="detail-view" ref={detailViewRef}>
             <div className="detail-section">
                 <div className="detail-section-title">Request Information</div>
                 <div className="detail-item">
