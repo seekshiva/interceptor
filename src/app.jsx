@@ -10,8 +10,12 @@ function App() {
     const wsRef = useRef(null);
     const listRef = useRef(null);
     const reconnectTimeoutRef = useRef(null);
+    const messagesContainerRef = useRef(null);
 
     const selectedCall = calls.find(c => c.id === selectedCallId);
+    
+    // Filter calls for /v1/messages path
+    const messagesCalls = calls.filter(call => call.pathname === '/v1/messages');
 
     const connectWebSocket = useCallback(() => {
         if (reconnectTimeoutRef.current) {
@@ -44,6 +48,14 @@ function App() {
                 } else if (data.type === 'new_call') {
                     setCalls(prev => {
                         const updated = [...prev, data.call];
+                        // Auto-scroll to end if it's a /v1/messages call
+                        if (data.call.pathname === '/v1/messages') {
+                            setTimeout(() => {
+                                if (messagesContainerRef.current) {
+                                    messagesContainerRef.current.scrollLeft = messagesContainerRef.current.scrollWidth;
+                                }
+                            }, 100);
+                        }
                         return updated;
                     });
                     setSelectedCallId(prev => {
@@ -154,6 +166,13 @@ function App() {
         }
     }, [filtered, selectedCallId]);
 
+    // Auto-scroll to end when new /v1/messages call is added
+    useEffect(() => {
+        if (messagesContainerRef.current && messagesCalls.length > 0) {
+            messagesContainerRef.current.scrollLeft = messagesContainerRef.current.scrollWidth;
+        }
+    }, [messagesCalls.length]);
+
     return (
         <div className="container">
             <div className="dashboard">
@@ -203,20 +222,21 @@ function App() {
                 <div className="right-pane">
                     <div className="pane-header">
                         <h2>
-                            {selectedCall ? (
-                                <>
-                                    <span className={`method-badge ${getMethodClass(selectedCall.method)}`}>
-                                        {selectedCall.method}
-                                    </span>
-                                    <span style={{marginLeft: '12px'}}>{selectedCall.pathname}</span>
-                                </>
-                            ) : (
-                                'Request Details'
-                            )}
+                            /v1/messages Requests ({messagesCalls.length})
                         </h2>
                     </div>
-                    <div className="pane-content">
-                        <CallDetails call={selectedCall} />
+                    <div className="pane-content messages-container" ref={messagesContainerRef}>
+                        {messagesCalls.length === 0 ? (
+                            <div className="detail-view-empty">
+                                No /v1/messages requests yet
+                            </div>
+                        ) : (
+                            messagesCalls.map(call => (
+                                <div key={call.id} className="message-call-details">
+                                    <CallDetails call={call} />
+                                </div>
+                            ))
+                        )}
                     </div>
                 </div>
             </div>

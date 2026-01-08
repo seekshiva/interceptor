@@ -321,6 +321,12 @@ const server = serve({
         if (call) {
           call.sseEvents = [];
           call.sseRawData = "";
+          
+          // Broadcast immediately that response has started (status/headers available)
+          broadcastUpdate({
+            type: "call_updated",
+            call: call,
+          });
         }
 
         // Tee the stream: one for client, one for capture
@@ -407,11 +413,24 @@ const server = serve({
               }
             }
 
+            // Broadcast final update when SSE stream completes
+            if (call) {
+              broadcastUpdate({
+                type: "call_updated",
+                call: call,
+              });
+            }
+
             console.log(`✅ SSE stream completed. Captured ${call?.sseEvents?.length || 0} events`);
           } catch (error) {
             console.error("❌ Error capturing SSE stream:", error);
             if (call) {
               call.sseError = error.message;
+              // Broadcast error update
+              broadcastUpdate({
+                type: "call_updated",
+                call: call,
+              });
             }
           }
         })();
@@ -438,6 +457,12 @@ const server = serve({
         call.responseBodyChunks = [];
         console.log(`📡 Streaming response body for ${url.pathname}`);
         
+        // Broadcast immediately that response has started (status/headers available, streaming initialized)
+        broadcastUpdate({
+          type: "call_updated",
+          call: call,
+        });
+        
         // Tee the stream: one for client, one for capture
         const [clientStream, captureStream] = proxyResponse.body.tee();
 
@@ -449,10 +474,21 @@ const server = serve({
             let totalSize = 0;
             const maxSize = 10 * 1024 * 1024; // 10MB limit
 
+            let streamStarted = false;
             while (true) {
               const { done, value } = await reader.read();
-              if (done) break;
+              if (done) {
+                // Ensure final update is sent even if stream was empty
+                if (!streamStarted && call) {
+                  broadcastUpdate({
+                    type: "call_updated",
+                    call: call,
+                  });
+                }
+                break;
+              }
 
+              streamStarted = true;
               totalSize += value.byteLength;
               
               // Stop tracking if response is too large
