@@ -233,7 +233,7 @@ function App() {
                         ) : (
                             messagesCalls.map(call => (
                                 <div key={call.id} className="message-call-details">
-                                    <CallDetails call={call} />
+                                    <MessageCallDetails call={call} />
                                 </div>
                             ))
                         )}
