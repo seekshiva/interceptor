@@ -475,9 +475,104 @@ const server = serve({
             const maxSize = 10 * 1024 * 1024; // 10MB limit
 
             let streamStarted = false;
+            let sseDetectionBuffer = ""; // Buffer for early SSE detection
+            let detectedAsSSE = false;
+            let sseParseBuffer = ""; // Buffer for parsing SSE events across chunks
+            
             while (true) {
               const { done, value } = await reader.read();
               if (done) {
+                // Final check for SSE format if we haven't detected it yet and have data
+                const dataToCheck = (call?.responseBody && call.responseBody.length > 0) ? call.responseBody : sseDetectionBuffer;
+                if (!detectedAsSSE && call && dataToCheck && dataToCheck.length > 0) {
+                  // Check for SSE format (look for "data:" prefix)
+                  const hasSSEFormat = dataToCheck.includes('data:');
+                  
+                  if (hasSSEFormat) {
+                    detectedAsSSE = true;
+                    call.responseType = "sse";
+                    call.sseEvents = [];
+                    call.sseRawData = "";
+                    // Clear regular response tracking
+                    call.responseBody = "";
+                    call.responseBodyChunks = [];
+                    // Parse the data we found
+                    sseParseBuffer = dataToCheck;
+                    
+                    // Parse SSE events from the buffer
+                    const lines = sseParseBuffer.split("\n");
+                    let currentEvent = { data: [], event: null, id: null };
+                    
+                    for (const line of lines) {
+                      if (line === "") {
+                        // Empty line indicates end of event
+                        if (currentEvent.data.length > 0 || currentEvent.event || currentEvent.id) {
+                          const eventData = currentEvent.data.join("\n");
+                          call.sseEvents.push({
+                            timestamp: new Date().toISOString(),
+                            event: currentEvent.event || "message",
+                            id: currentEvent.id,
+                            data: eventData,
+                          });
+                          call.sseRawData += eventData + "\n";
+                          
+                          // Broadcast SSE event
+                          broadcastUpdate({
+                            type: "sse_event",
+                            callId: call.id,
+                            event: {
+                              timestamp: new Date().toISOString(),
+                              event: currentEvent.event || "message",
+                              id: currentEvent.id,
+                              data: eventData,
+                            },
+                            totalEvents: call.sseEvents.length,
+                          });
+                        }
+                        currentEvent = { data: [], event: null, id: null };
+                      } else if (line.startsWith("data:")) {
+                        currentEvent.data.push(line.substring(5).trimStart());
+                      } else if (line.startsWith("event:")) {
+                        currentEvent.event = line.substring(6).trim();
+                      } else if (line.startsWith("id:")) {
+                        currentEvent.id = line.substring(3).trim();
+                      } else if (line.startsWith("retry:")) {
+                        // Ignore retry field
+                      }
+                    }
+                    
+                    // Handle any remaining event
+                    if (currentEvent.data.length > 0 || currentEvent.event || currentEvent.id) {
+                      const eventData = currentEvent.data.join("\n");
+                      call.sseEvents.push({
+                        timestamp: new Date().toISOString(),
+                        event: currentEvent.event || "message",
+                        id: currentEvent.id,
+                        data: eventData,
+                      });
+                      call.sseRawData += eventData + "\n";
+                      
+                      broadcastUpdate({
+                        type: "sse_event",
+                        callId: call.id,
+                        event: {
+                          timestamp: new Date().toISOString(),
+                          event: currentEvent.event || "message",
+                          id: currentEvent.id,
+                          data: eventData,
+                        },
+                        totalEvents: call.sseEvents.length,
+                      });
+                    }
+                    
+                    sseParseBuffer = ""; // Clear since we've parsed it
+                  }
+                }
+                
+                // Handle any remaining SSE buffer
+                if (detectedAsSSE && call && sseParseBuffer.trim()) {
+                  call.sseRawData += sseParseBuffer;
+                }
                 // Ensure final update is sent even if stream was empty
                 if (!streamStarted && call) {
                   broadcastUpdate({
@@ -495,7 +590,11 @@ const server = serve({
               if (totalSize > maxSize) {
                 console.warn(`⚠️ Response body too large (${totalSize} bytes), stopping tracking`);
                 if (call) {
-                  call.responseBody = call.responseBody + "\n[Response too large, truncated...]";
+                  if (detectedAsSSE) {
+                    call.sseRawData = (call.sseRawData || "") + "\n[Response too large, truncated...]";
+                  } else {
+                    call.responseBody = call.responseBody + "\n[Response too large, truncated...]";
+                  }
                 }
                 break;
               }
@@ -503,45 +602,195 @@ const server = serve({
               // Decode chunk
               const chunk = decoder.decode(value, { stream: true });
               
+              // Early SSE detection: check first few chunks for SSE format
+              if (!detectedAsSSE && call && chunk) {
+                sseDetectionBuffer += chunk;
+                // Check if we have enough data to detect SSE format (look for "data:" prefix)
+                if (sseDetectionBuffer.length > 50 && sseDetectionBuffer.includes('data:')) {
+                  detectedAsSSE = true;
+                  call.responseType = "sse";
+                  call.sseEvents = [];
+                  call.sseRawData = "";
+                  // Clear regular response tracking
+                  call.responseBody = "";
+                  call.responseBodyChunks = [];
+                  // Start with the detection buffer
+                  sseParseBuffer = sseDetectionBuffer;
+                }
+              }
+              
               if (call && chunk) {
-                // Append to response body
-                call.responseBody = (call.responseBody || "") + chunk;
-                call.responseBodyChunks = call.responseBodyChunks || [];
-                call.responseBodyChunks.push({
-                  timestamp: new Date().toISOString(),
-                  chunk: chunk,
-                });
+                if (detectedAsSSE) {
+                  // Handle as SSE - add chunk to parse buffer
+                  sseParseBuffer += chunk;
+                  call.sseRawData = (call.sseRawData || "") + chunk;
+                  
+                  // Parse SSE events from the buffer (events can span chunks)
+                  const lines = sseParseBuffer.split("\n");
+                  sseParseBuffer = lines.pop() || ""; // Keep incomplete line in buffer
+                  
+                  let currentEvent = { data: [], event: null, id: null };
+                  
+                  for (const line of lines) {
+                    if (line === "") {
+                      // Empty line indicates end of event
+                      if (currentEvent.data.length > 0 || currentEvent.event || currentEvent.id) {
+                        const eventData = currentEvent.data.join("\n");
+                        call.sseEvents = call.sseEvents || [];
+                        call.sseEvents.push({
+                          timestamp: new Date().toISOString(),
+                          event: currentEvent.event || "message",
+                          id: currentEvent.id,
+                          data: eventData,
+                        });
+                        
+                        // Broadcast SSE event
+                        broadcastUpdate({
+                          type: "sse_event",
+                          callId: call.id,
+                          event: {
+                            timestamp: new Date().toISOString(),
+                            event: currentEvent.event || "message",
+                            id: currentEvent.id,
+                            data: eventData,
+                          },
+                          totalEvents: call.sseEvents.length,
+                        });
+                      }
+                      currentEvent = { data: [], event: null, id: null };
+                    } else if (line.startsWith("data:")) {
+                      currentEvent.data.push(line.substring(5).trimStart());
+                    } else if (line.startsWith("event:")) {
+                      currentEvent.event = line.substring(6).trim();
+                    } else if (line.startsWith("id:")) {
+                      currentEvent.id = line.substring(3).trim();
+                    } else if (line.startsWith("retry:")) {
+                      // Ignore retry field
+                    }
+                  }
+                } else {
+                  // Handle as regular streaming response
+                  call.responseBody = (call.responseBody || "") + chunk;
+                  call.responseBodyChunks = call.responseBodyChunks || [];
+                  call.responseBodyChunks.push({
+                    timestamp: new Date().toISOString(),
+                    chunk: chunk,
+                  });
 
-                // Broadcast incremental update
-                broadcastUpdate({
-                  type: "response_body_chunk",
-                  callId: call.id,
-                  chunk: chunk,
-                  totalLength: call.responseBody.length,
-                });
+                  // Broadcast incremental update
+                  broadcastUpdate({
+                    type: "response_body_chunk",
+                    callId: call.id,
+                    chunk: chunk,
+                    totalLength: call.responseBody.length,
+                  });
+                }
               }
             }
 
-            // Try to parse as JSON if content-type suggests it (only at the end)
-            if (call && call.responseBody && contentType.includes("application/json")) {
-              try {
-                call.responseBodyParsed = JSON.parse(call.responseBody);
-              } catch (e) {
-                // Not valid JSON, might be streaming JSON or incomplete
-                // Try to parse as NDJSON (newline-delimited JSON)
-                try {
-                  const lines = call.responseBody.trim().split('\n').filter(line => line.trim());
-                  if (lines.length > 1) {
-                    call.responseBodyParsed = lines.map(line => {
-                      try {
-                        return JSON.parse(line);
-                      } catch {
-                        return line;
-                      }
-                    });
+            // If we didn't detect SSE during streaming, check if response body is SSE format
+            // (fallback for cases where SSE format appears later in the stream or arrives as single chunk)
+            if (call && call.responseBody && call.responseType !== "sse") {
+              // Check if response contains SSE format (look for "data:" prefix)
+              const hasSSEFormat = call.responseBody.includes('data:');
+              
+              if (hasSSEFormat) {
+                // Convert to SSE format
+                call.responseType = "sse";
+                call.sseEvents = [];
+                call.sseRawData = "";
+                
+                // Parse SSE events from the response body
+                let buffer = call.responseBody;
+                const lines = buffer.split("\n");
+                let currentEvent = { data: [], event: null, id: null };
+
+                for (const line of lines) {
+                  if (line === "") {
+                    // Empty line indicates end of event
+                    if (currentEvent.data.length > 0 || currentEvent.event || currentEvent.id) {
+                      const eventData = currentEvent.data.join("\n");
+                      call.sseEvents.push({
+                        timestamp: new Date().toISOString(),
+                        event: currentEvent.event || "message",
+                        id: currentEvent.id,
+                        data: eventData,
+                      });
+                      call.sseRawData += eventData + "\n";
+                      
+                      // Broadcast SSE event
+                      broadcastUpdate({
+                        type: "sse_event",
+                        callId: call.id,
+                        event: {
+                          timestamp: new Date().toISOString(),
+                          event: currentEvent.event || "message",
+                          id: currentEvent.id,
+                          data: eventData,
+                        },
+                        totalEvents: call.sseEvents.length,
+                      });
+                    }
+                    currentEvent = { data: [], event: null, id: null };
+                  } else if (line.startsWith("data:")) {
+                    currentEvent.data.push(line.substring(5).trimStart());
+                  } else if (line.startsWith("event:")) {
+                    currentEvent.event = line.substring(6).trim();
+                  } else if (line.startsWith("id:")) {
+                    currentEvent.id = line.substring(3).trim();
+                  } else if (line.startsWith("retry:")) {
+                    // Ignore retry field
                   }
-                } catch (e2) {
-                  // Not NDJSON either, keep as text
+                }
+                
+                // Handle any remaining event in buffer
+                if (currentEvent.data.length > 0 || currentEvent.event || currentEvent.id) {
+                  const eventData = currentEvent.data.join("\n");
+                  call.sseEvents.push({
+                    timestamp: new Date().toISOString(),
+                    event: currentEvent.event || "message",
+                    id: currentEvent.id,
+                    data: eventData,
+                  });
+                  call.sseRawData += eventData + "\n";
+                  
+                  broadcastUpdate({
+                    type: "sse_event",
+                    callId: call.id,
+                    event: {
+                      timestamp: new Date().toISOString(),
+                      event: currentEvent.event || "message",
+                      id: currentEvent.id,
+                      data: eventData,
+                    },
+                    totalEvents: call.sseEvents.length,
+                  });
+                }
+                
+                // Clear responseBody since we're treating it as SSE
+                delete call.responseBody;
+                delete call.responseBodyChunks;
+              } else if (contentType.includes("application/json")) {
+                // Try to parse as JSON if content-type suggests it (only at the end)
+                try {
+                  call.responseBodyParsed = JSON.parse(call.responseBody);
+                } catch (e) {
+                  // Not valid JSON, might be streaming JSON or incomplete
+                  // Try to parse as NDJSON (newline-delimited JSON)
+                  try {
+                    const lines = call.responseBody.trim().split('\n').filter(line => line.trim());
+                    if (lines.length > 1) {
+                      call.responseBodyParsed = lines.map(line => {
+                        try {
+                          return JSON.parse(line);
+                        } catch {
+                          return line;
+                        }
+                      });
+                    }
+                  } catch (e2) {
+                    // Not NDJSON either, keep as text
+                  }
                 }
               }
             }
@@ -554,7 +803,7 @@ const server = serve({
               });
             }
 
-            console.log(`✅ Response stream completed. Captured ${call?.responseBody?.length || 0} characters`);
+            console.log(`✅ Response stream completed. Captured ${call?.responseBody?.length || call?.sseEvents?.length || 0} items`);
           } catch (error) {
             console.error("❌ Error capturing response stream:", error);
             if (call) {

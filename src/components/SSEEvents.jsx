@@ -15,9 +15,12 @@ function SSEEvents({ call }) {
 
     // Parse SSE raw data into JSON objects and extract text segments
     const parseSSEData = React.useMemo(() => {
-        if (!call.sseRawData) return { segments: [], parsedMessages: [] };
+        if (!call.sseRawData) {
+            return { segments: [], parsedMessages: [] };
+        }
 
         const lines = call.sseRawData.trim().split('\n').filter(line => line.trim());
+        
         const parsedMessages = [];
         const segments = [];
         let currentText = '';
