@@ -1,9 +1,31 @@
 import { serve } from "bun";
-import { readFileSync } from "fs";
+import { readFileSync, existsSync } from "fs";
 import { join } from "path";
 
+// Load environment variables from .env file
+function loadEnv() {
+  const envPath = join(import.meta.dir, "..", ".env");
+  if (existsSync(envPath)) {
+    const envContent = readFileSync(envPath, "utf-8");
+    const envVars = {};
+    envContent.split("\n").forEach((line) => {
+      const trimmedLine = line.trim();
+      if (trimmedLine && !trimmedLine.startsWith("#")) {
+        const [key, ...valueParts] = trimmedLine.split("=");
+        if (key && valueParts.length > 0) {
+          envVars[key.trim()] = valueParts.join("=").trim().replace(/^["']|["']$/g, "");
+        }
+      }
+    });
+    return envVars;
+  }
+  return {};
+}
+
+const env = loadEnv();
+
 // Configuration
-const PROXY_DOMAIN = process.env.PROXY_DOMAIN || "https://grid.ai.juspay.net";
+const PROXY_DOMAIN = env.PROXY_DOMAIN || process.env.PROXY_DOMAIN || "https://your-backend.com";
 
 // Store for tracking network calls
 const networkCalls = [];

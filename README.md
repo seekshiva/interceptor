@@ -27,11 +27,20 @@ The server will start on `http://localhost:3000` and the dashboard will be avail
 
 ## Configuration
 
-Set the proxy target domain using the `PROXY_DOMAIN` environment variable (defaults to `https://grid.ai.juspay.net`):
+Set the proxy target domain using one of the following methods (defaults to `https://your-backend.com`):
 
+**Option 1: Using a `.env` file** (recommended)
+Create a `.env` file in the project root:
+```bash
+PROXY_DOMAIN=https://your-backend.com
+```
+
+**Option 2: Using environment variable**
 ```bash
 PROXY_DOMAIN=https://your-backend.com bun run dev
 ```
+
+The `.env` file takes precedence over environment variables, and both take precedence over the default value.
 
 ## Usage
 
