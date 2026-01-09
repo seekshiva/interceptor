@@ -32,7 +32,7 @@ function SSEEvents({ call }) {
                 const msgType = parsed.type;
 
                 // Handle special events: message_start, content_block_start, content_block_stop, message_stop
-                if (msgType === 'message_start' || msgType === 'content_block_start' || msgType === 'content_block_stop' || msgType === 'message_stop') {
+                if (msgType === 'message_start' || msgType === 'message_stop') {
                     // Flush any accumulated empty text segments
                     if (emptyTextCount > 0 && lastEmptyIndex !== null) {
                         segments.push({
@@ -49,10 +49,99 @@ function SSEEvents({ call }) {
                     segments.push({
                         index: idx,
                         type: msgType,
-                        text: msgType === 'message_start' ? '📨 Message Start' :
-                              msgType === 'content_block_start' ? '▶️ Content Block Start' :
-                              msgType === 'content_block_stop' ? '⏹️ Content Block Stop' :
-                              '🛑 Message Stop'
+                        text: msgType === 'message_start' ? '📨 Message Start' : '🛑 Message Stop',
+                        data: parsed
+                    });
+                }
+                // Handle content_block_start with tool_use
+                else if (msgType === 'content_block_start' && parsed.content_block && parsed.content_block.type === 'tool_use') {
+                    // Flush any accumulated empty text segments
+                    if (emptyTextCount > 0 && lastEmptyIndex !== null) {
+                        segments.push({
+                            index: lastEmptyIndex,
+                            type: 'empty_group',
+                            text: `"" x ${emptyTextCount}`,
+                            count: emptyTextCount
+                        });
+                        emptyTextCount = 0;
+                        lastEmptyIndex = null;
+                    }
+                    
+                    // Add tool_use segment
+                    segments.push({
+                        index: idx,
+                        type: 'tool_use_start',
+                        text: `🔧 Tool: ${parsed.content_block.name || 'Unknown'}`,
+                        data: parsed
+                    });
+                }
+                // Handle content_block_start (generic)
+                else if (msgType === 'content_block_start') {
+                    // Flush any accumulated empty text segments
+                    if (emptyTextCount > 0 && lastEmptyIndex !== null) {
+                        segments.push({
+                            index: lastEmptyIndex,
+                            type: 'empty_group',
+                            text: `"" x ${emptyTextCount}`,
+                            count: emptyTextCount
+                        });
+                        emptyTextCount = 0;
+                        lastEmptyIndex = null;
+                    }
+                    
+                    // Add compact content block start segment
+                    segments.push({
+                        index: idx,
+                        type: 'content_block_start',
+                        text: '▶️ Block Start',
+                        data: parsed
+                    });
+                }
+                // Handle content_block_stop
+                else if (msgType === 'content_block_stop') {
+                    // Flush any accumulated empty text segments
+                    if (emptyTextCount > 0 && lastEmptyIndex !== null) {
+                        segments.push({
+                            index: lastEmptyIndex,
+                            type: 'empty_group',
+                            text: `"" x ${emptyTextCount}`,
+                            count: emptyTextCount
+                        });
+                        emptyTextCount = 0;
+                        lastEmptyIndex = null;
+                    }
+                    
+                    // Add compact content block stop segment
+                    segments.push({
+                        index: idx,
+                        type: 'content_block_stop',
+                        text: '⏹️ Block Stop',
+                        data: parsed
+                    });
+                }
+                // Handle content_block_delta with input_json_delta
+                else if (msgType === 'content_block_delta' && 
+                    parsed.delta && 
+                    parsed.delta.type === 'input_json_delta') {
+                    // Flush any accumulated empty text segments
+                    if (emptyTextCount > 0 && lastEmptyIndex !== null) {
+                        segments.push({
+                            index: lastEmptyIndex,
+                            type: 'empty_group',
+                            text: `"" x ${emptyTextCount}`,
+                            count: emptyTextCount
+                        });
+                        emptyTextCount = 0;
+                        lastEmptyIndex = null;
+                    }
+                    
+                    // Add input_json_delta segment
+                    const partialJson = parsed.delta.partial_json || '';
+                    segments.push({
+                        index: idx,
+                        type: 'input_json_delta',
+                        text: `📄 JSON: ${partialJson}`,
+                        data: parsed
                     });
                 }
                 // Extract text from content_block_delta events
@@ -218,14 +307,15 @@ function SSEEvents({ call }) {
                             
                             // Different styling based on segment type
                             let segmentStyle = {
-                                display: 'inline-block',
+                                display: 'inline',
                                 borderRadius: '4px',
-                                padding: '4px 6px',
-                                margin: '2px',
+                                padding: '2px 4px',
+                                margin: '0 2px',
                                 cursor: 'pointer',
                                 transition: 'all 0.2s ease',
                                 whiteSpace: 'pre-wrap',
-                                wordBreak: 'break-word'
+                                wordBreak: 'break-word',
+                                lineHeight: '1.5'
                             };
 
                             if (segmentType === 'message_start') {
@@ -242,24 +332,55 @@ function SSEEvents({ call }) {
                             } else if (segmentType === 'content_block_start') {
                                 segmentStyle = {
                                     ...segmentStyle,
-                                    display: 'block',
+                                    display: 'inline',
                                     border: isSelected ? '2px solid #667eea' : '1px solid #3b82f6',
                                     backgroundColor: isSelected ? '#eef2ff' : '#dbeafe',
                                     color: '#1e40af',
                                     fontWeight: 600,
-                                    margin: '4px 0',
-                                    padding: '8px 12px'
+                                    fontSize: '12px',
+                                    margin: '0 2px',
+                                    padding: '2px 4px',
+                                    lineHeight: '1.5'
                                 };
                             } else if (segmentType === 'content_block_stop') {
                                 segmentStyle = {
                                     ...segmentStyle,
-                                    display: 'block',
+                                    display: 'inline',
                                     border: isSelected ? '2px solid #667eea' : '1px solid #f59e0b',
                                     backgroundColor: isSelected ? '#eef2ff' : '#fef3c7',
                                     color: '#92400e',
                                     fontWeight: 600,
-                                    margin: '4px 0',
-                                    padding: '8px 12px'
+                                    fontSize: '12px',
+                                    margin: '0 2px',
+                                    padding: '2px 4px',
+                                    lineHeight: '1.5'
+                                };
+                            } else if (segmentType === 'tool_use_start') {
+                                segmentStyle = {
+                                    ...segmentStyle,
+                                    display: 'inline',
+                                    border: isSelected ? '2px solid #667eea' : '1px solid #8b5cf6',
+                                    backgroundColor: isSelected ? '#eef2ff' : '#ede9fe',
+                                    color: '#6b21a8',
+                                    fontWeight: 600,
+                                    fontSize: '13px',
+                                    margin: '0 2px',
+                                    padding: '2px 6px',
+                                    lineHeight: '1.5'
+                                };
+                            } else if (segmentType === 'input_json_delta') {
+                                segmentStyle = {
+                                    ...segmentStyle,
+                                    display: 'inline',
+                                    border: isSelected ? '2px solid #667eea' : '1px solid #06b6d4',
+                                    backgroundColor: isSelected ? '#eef2ff' : '#cffafe',
+                                    color: '#164e63',
+                                    fontWeight: 500,
+                                    fontSize: '13px',
+                                    margin: '0 2px',
+                                    padding: '2px 6px',
+                                    fontFamily: 'Monaco, Menlo, monospace',
+                                    lineHeight: '1.5'
                                 };
                             } else if (segmentType === 'message_stop') {
                                 segmentStyle = {
@@ -307,6 +428,12 @@ function SSEEvents({ call }) {
                                             } else if (segmentType === 'content_block_stop') {
                                                 e.target.style.borderColor = '#d97706';
                                                 e.target.style.backgroundColor = '#fde68a';
+                                            } else if (segmentType === 'tool_use_start') {
+                                                e.target.style.borderColor = '#7c3aed';
+                                                e.target.style.backgroundColor = '#ddd6fe';
+                                            } else if (segmentType === 'input_json_delta') {
+                                                e.target.style.borderColor = '#0891b2';
+                                                e.target.style.backgroundColor = '#a5f3fc';
                                             } else if (segmentType === 'message_stop') {
                                                 e.target.style.borderColor = '#dc2626';
                                                 e.target.style.backgroundColor = '#fecaca';
@@ -327,6 +454,12 @@ function SSEEvents({ call }) {
                                             } else if (segmentType === 'content_block_stop') {
                                                 e.target.style.borderColor = '#f59e0b';
                                                 e.target.style.backgroundColor = '#fef3c7';
+                                            } else if (segmentType === 'tool_use_start') {
+                                                e.target.style.borderColor = '#8b5cf6';
+                                                e.target.style.backgroundColor = '#ede9fe';
+                                            } else if (segmentType === 'input_json_delta') {
+                                                e.target.style.borderColor = '#06b6d4';
+                                                e.target.style.backgroundColor = '#cffafe';
                                             } else if (segmentType === 'message_stop') {
                                                 e.target.style.borderColor = '#ef4444';
                                                 e.target.style.backgroundColor = '#fee2e2';
@@ -376,7 +509,38 @@ function SSEEvents({ call }) {
                     {parseSSEData.parsedMessages.map((msg, idx) => {
                         const hasSegment = parseSSEData.segments.some(seg => seg.index === idx);
                         const msgType = msg.data.type;
-                        const isSpecialEvent = msgType === 'message_start' || msgType === 'content_block_start' || msgType === 'content_block_stop' || msgType === 'message_stop';
+                        const isToolUse = msgType === 'content_block_start' && msg.data.content_block && msg.data.content_block.type === 'tool_use';
+                        const isInputJsonDelta = msgType === 'content_block_delta' && msg.data.delta && msg.data.delta.type === 'input_json_delta';
+                        const isSpecialEvent = msgType === 'message_start' || msgType === 'content_block_start' || msgType === 'content_block_stop' || msgType === 'message_stop' || isToolUse || isInputJsonDelta;
+                        
+                        // Determine background and border colors
+                        let bgColor = 'transparent';
+                        let borderColor = 'transparent';
+                        if (selectedSegmentIndex === idx) {
+                            bgColor = '#eef2ff';
+                            borderColor = '#667eea';
+                        } else if (isSpecialEvent) {
+                            if (msgType === 'message_start') {
+                                bgColor = '#f0fdf4';
+                                borderColor = '#10b981';
+                            } else if (isToolUse) {
+                                bgColor = '#faf5ff';
+                                borderColor = '#8b5cf6';
+                            } else if (isInputJsonDelta) {
+                                bgColor = '#ecfeff';
+                                borderColor = '#06b6d4';
+                            } else if (msgType === 'content_block_start') {
+                                bgColor = '#eff6ff';
+                                borderColor = '#3b82f6';
+                            } else if (msgType === 'content_block_stop') {
+                                bgColor = '#fffbeb';
+                                borderColor = '#f59e0b';
+                            } else if (msgType === 'message_stop') {
+                                bgColor = '#fef2f2';
+                                borderColor = '#ef4444';
+                            }
+                        }
+                        
                         return (
                             <div
                                 key={idx}
@@ -387,22 +551,8 @@ function SSEEvents({ call }) {
                                     padding: '12px',
                                     margin: '4px',
                                     borderRadius: '4px',
-                                    backgroundColor: selectedSegmentIndex === idx 
-                                        ? '#eef2ff' 
-                                        : isSpecialEvent 
-                                            ? msgType === 'message_start' ? '#f0fdf4' 
-                                            : msgType === 'content_block_start' ? '#eff6ff'
-                                            : msgType === 'content_block_stop' ? '#fffbeb'
-                                            : '#fef2f2'
-                                        : 'transparent',
-                                    border: selectedSegmentIndex === idx 
-                                        ? '2px solid #667eea' 
-                                        : isSpecialEvent
-                                            ? msgType === 'message_start' ? '1px solid #10b981'
-                                            : msgType === 'content_block_start' ? '1px solid #3b82f6'
-                                            : msgType === 'content_block_stop' ? '1px solid #f59e0b'
-                                            : '1px solid #ef4444'
-                                        : '1px solid transparent',
+                                    backgroundColor: bgColor,
+                                    border: selectedSegmentIndex === idx ? '2px solid #667eea' : `1px solid ${borderColor}`,
                                     transition: 'all 0.2s ease',
                                     cursor: hasSegment ? 'pointer' : 'default'
                                 }}
