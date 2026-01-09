@@ -244,48 +244,6 @@ function SSEEvents({ call }) {
                     </span>
             </div>
 
-            {/* Usage Information - Display prominently */}
-            {parseSSEData.usage && (
-                <div style={{
-                    marginBottom: '16px',
-                    padding: '12px 16px',
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    borderRadius: '8px',
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '24px',
-                    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)'
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '16px' }}>📊</span>
-                        <span style={{ fontWeight: 600, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px', opacity: 0.9 }}>Usage</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '11px', opacity: 0.9 }}>Input Tokens</span>
-                            <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'Monaco, Menlo, monospace' }}>
-                                {parseSSEData.usage.input_tokens.toLocaleString()}
-                            </span>
-                        </div>
-                        <div style={{ width: '1px', height: '24px', background: 'rgba(255, 255, 255, 0.3)' }}></div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '11px', opacity: 0.9 }}>Output Tokens</span>
-                            <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'Monaco, Menlo, monospace' }}>
-                                {parseSSEData.usage.output_tokens.toLocaleString()}
-                            </span>
-                        </div>
-                        <div style={{ width: '1px', height: '24px', background: 'rgba(255, 255, 255, 0.3)' }}></div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '11px', opacity: 0.9 }}>Total Tokens</span>
-                            <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'Monaco, Menlo, monospace' }}>
-                                {parseSSEData.usage.total_tokens.toLocaleString()}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            )}
-
             {/* Rendered Text Segments - No scroll container */}
             <div style={{marginBottom: '24px'}}>
                 <div className="detail-label" style={{marginBottom: '12px', fontSize: '14px', fontWeight: 600}}>

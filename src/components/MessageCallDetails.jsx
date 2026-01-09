@@ -62,6 +62,40 @@ function renderMarkdown(text) {
     return <pre className="llm-text-content">{text}</pre>;
 }
 
+// Tool Accordion Component - Individual tool with collapsible content
+function ToolAccordion({ tool }) {
+    const [collapsed, setCollapsed] = React.useState(true);
+    
+    const hasContent = tool.description || tool.input_schema;
+    
+    return (
+        <div className="llm-tool-item">
+            <div 
+                className={`llm-tool-header ${collapsed ? 'collapsed' : ''}`}
+                onClick={() => hasContent && setCollapsed(!collapsed)}
+                style={{ cursor: hasContent ? 'pointer' : 'default' }}
+            >
+                <span className="llm-tool-name">{tool.name}</span>
+                {hasContent && (
+                    <span className="llm-tool-toggle">{collapsed ? '▶' : '▼'}</span>
+                )}
+            </div>
+            {!collapsed && (
+                <div className="llm-tool-content">
+                    {tool.description && (
+                        <div className="llm-tool-description">{tool.description}</div>
+                    )}
+                    {tool.input_schema && (
+                        <div className="llm-tool-schema">
+                            <pre>{JSON.stringify(tool.input_schema, null, 2)}</pre>
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
 // LLM Request Body Component - Custom rendering for LLM API calls
 function LLMRequestBody({ body }) {
     let parsedBody;
@@ -80,14 +114,6 @@ function LLMRequestBody({ body }) {
 
     return (
         <div className="llm-request-body">
-            {/* Model Name - Highlighted at top */}
-            {model && (
-                <div className="llm-model-badge">
-                    <span className="llm-model-label">Model:</span>
-                    <span className="llm-model-name">{model}</span>
-                </div>
-            )}
-
             {/* System Messages */}
             {system && Array.isArray(system) && system.length > 0 && (
                 <div className="llm-section">
@@ -150,17 +176,7 @@ function LLMRequestBody({ body }) {
                 <CollapsibleSection title={`Tools (${tools.length})`} defaultCollapsed={true}>
                     <div className="llm-tools-list">
                         {tools.map((tool, idx) => (
-                            <div key={idx} className="llm-tool-item">
-                                <div className="llm-tool-name">{tool.name}</div>
-                                {tool.description && (
-                                    <div className="llm-tool-description">{tool.description}</div>
-                                )}
-                                {tool.input_schema && (
-                                    <div className="llm-tool-schema">
-                                        <pre>{JSON.stringify(tool.input_schema, null, 2)}</pre>
-                                    </div>
-                                )}
-                            </div>
+                            <ToolAccordion key={idx} tool={tool} />
                         ))}
                     </div>
                 </CollapsibleSection>
@@ -314,48 +330,6 @@ function JSONResponseSegments({ call }) {
                     {parsedData.segments.length} segment{parsedData.segments.length !== 1 ? 's' : ''}
                 </span>
             </div>
-
-            {/* Usage Information - Display prominently */}
-            {parsedData.usage && (
-                <div style={{
-                    marginBottom: '16px',
-                    padding: '12px 16px',
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    borderRadius: '8px',
-                    color: 'white',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '24px',
-                    boxShadow: '0 2px 4px rgba(0, 0, 0, 0.1)'
-                }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '16px' }}>📊</span>
-                        <span style={{ fontWeight: 600, fontSize: '13px', textTransform: 'uppercase', letterSpacing: '0.5px', opacity: 0.9 }}>Usage</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '11px', opacity: 0.9 }}>Input Tokens</span>
-                            <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'Monaco, Menlo, monospace' }}>
-                                {parsedData.usage.input_tokens?.toLocaleString() || 0}
-                            </span>
-                        </div>
-                        <div style={{ width: '1px', height: '24px', background: 'rgba(255, 255, 255, 0.3)' }}></div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '11px', opacity: 0.9 }}>Output Tokens</span>
-                            <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'Monaco, Menlo, monospace' }}>
-                                {parsedData.usage.output_tokens?.toLocaleString() || 0}
-                            </span>
-                        </div>
-                        <div style={{ width: '1px', height: '24px', background: 'rgba(255, 255, 255, 0.3)' }}></div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '11px', opacity: 0.9 }}>Total Tokens</span>
-                            <span style={{ fontSize: '18px', fontWeight: 700, fontFamily: 'Monaco, Menlo, monospace' }}>
-                                {((parsedData.usage.input_tokens || 0) + (parsedData.usage.output_tokens || 0)).toLocaleString()}
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            )}
 
             {/* Event Metadata */}
             <div style={{marginBottom: '16px', padding: '12px', background: '#f9fafb', borderRadius: '8px', border: '1px solid #e5e7eb'}}>
@@ -651,6 +625,57 @@ function MessageCallDetails({ call }) {
     const responseBodyRef = React.useRef(null);
     const detailViewRef = React.useRef(null);
 
+    // Extract model name from request body
+    const modelName = React.useMemo(() => {
+        if (!call?.body) return null;
+        try {
+            const parsedBody = typeof call.body === 'string' ? JSON.parse(call.body) : call.body;
+            return parsedBody?.model || null;
+        } catch (e) {
+            return null;
+        }
+    }, [call?.body]);
+
+    // Extract usage information from response
+    const usageInfo = React.useMemo(() => {
+        // Try to extract from SSE data
+        if (call?.sseRawData) {
+            const lines = call.sseRawData.trim().split('\n').filter(line => line.trim());
+            for (let i = lines.length - 1; i >= 0; i--) {
+                try {
+                    const parsed = JSON.parse(lines[i]);
+                    if ((parsed.type === 'message_delta' || parsed.type === 'message_stop') && parsed.usage) {
+                        return {
+                            input_tokens: parsed.usage.input_tokens || 0,
+                            output_tokens: parsed.usage.output_tokens || 0,
+                            total_tokens: (parsed.usage.input_tokens || 0) + (parsed.usage.output_tokens || 0)
+                        };
+                    }
+                } catch (e) {
+                    continue;
+                }
+            }
+        }
+        
+        // Try to extract from response body (JSON response)
+        if (call?.responseBody) {
+            try {
+                const parsed = call.responseBodyParsed || JSON.parse(call.responseBody);
+                if (parsed?.usage) {
+                    return {
+                        input_tokens: parsed.usage.input_tokens || 0,
+                        output_tokens: parsed.usage.output_tokens || 0,
+                        total_tokens: (parsed.usage.input_tokens || 0) + (parsed.usage.output_tokens || 0)
+                    };
+                }
+            } catch (e) {
+                // Not JSON or no usage field
+            }
+        }
+        
+        return null;
+    }, [call?.sseRawData, call?.responseBody, call?.responseBodyParsed]);
+
     // Auto-scroll response body as it streams (for non-SSE responses)
     React.useEffect(() => {
         if (responseBodyRef.current && call?.responseBodyChunks) {
@@ -701,8 +726,27 @@ function MessageCallDetails({ call }) {
 
     return (
         <div className="detail-view" ref={detailViewRef}>
-            <div className="detail-section">
-                <div className="detail-section-title">Request Information</div>
+            {/* Fixed Header with Model Name and Token Usage */}
+            {(modelName || usageInfo) && (
+                <div className="message-call-header">
+                    {modelName && (
+                        <div className="header-model-info">
+                            <span className="header-label">Model:</span>
+                            <span className="header-model-name">{modelName}</span>
+                        </div>
+                    )}
+                    {usageInfo && (
+                        <div className="header-usage-info">
+                            <span className="header-label">Tokens:</span>
+                            <span className="header-token-value">
+                                {usageInfo.input_tokens?.toLocaleString() || 0} / {usageInfo.output_tokens?.toLocaleString() || 0} / {usageInfo.total_tokens?.toLocaleString() || 0}
+                            </span>
+                            <span className="header-token-labels">(in / out / total)</span>
+                        </div>
+                    )}
+                </div>
+            )}
+            <CollapsibleSection title="Request Info">
                 <div className="detail-item">
                     <div className="detail-label">Full URL</div>
                     <div className="detail-value">{call.url}</div>
@@ -711,9 +755,6 @@ function MessageCallDetails({ call }) {
                     <div className="detail-label">Timestamp</div>
                     <div className="detail-value">{formatTimestamp(call.timestamp)}</div>
                 </div>
-            </div>
-
-            <CollapsibleSection title="Headers">
                 <table className="headers-table">
                     <thead>
                         <tr>
@@ -733,7 +774,6 @@ function MessageCallDetails({ call }) {
             </CollapsibleSection>
 
             <div className="detail-section">
-                <div className="detail-section-title">Request Body</div>
                 {call.body !== null && call.body !== undefined ? (
                     <LLMRequestBody body={call.body} />
                 ) : (
